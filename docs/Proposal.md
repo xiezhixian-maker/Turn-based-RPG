@@ -10,7 +10,7 @@
 | No. | Name | Student ID | GitHub ID |
 |---|---|---|---|
 | 1 | [XIEZHIXIAN] | [2022245113] | xiezhixian-maker |
-| 2 | [Teammate's Full Name] | [Teammate's Student ID] | [Teammate's GitHub ID] |
+| 2 | [HUANGRUI] | [2022245059] | [gwhuangrui-cmd] |
 
 **GitHub Repository:**  
 https://github.com/xiezhixian-maker/Turn-based-RPG
@@ -106,7 +106,7 @@ The team will divide the development work into two main parts.
 - Implement the skill system.
 - Implement experience points and level-up functionality.
 
-**Member 2: Monster and Battle System**
+**HUANGRUI: Monster and Battle System**
 
 - Design and implement the `Monster` class.
 - Implement monster attributes and different monster types.
