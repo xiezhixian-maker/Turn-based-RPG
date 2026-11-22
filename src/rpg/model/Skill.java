@@ -1,0 +1,146 @@
+package rpg.model;
+
+/**
+ * An immutable description of a skill. Instances are defined once in
+ * {@code rpg.data.GameData} and shared by every character that can use them; all
+ * mutable state (remaining cooldown) lives on the character.
+ *
+ * <p>Definition style:</p>
+ * <pre>
+ * new Skill("fireball", "Fireball", "Hurls a ball of fire.", CharacterClass.MAGE, 1, 10, 2, SkillTarget.SINGLE_ENEMY)
+ *         .withDamage(150, DamageType.MAGIC)
+ * </pre>
+ */
+public class Skill {
+
+    private final String id;
+    private final String name;
+    private final String description;
+    private final CharacterClass owner;
+    private final int requiredLevel;
+    private final int mpCost;
+    private final int cooldownTurns;
+    private final SkillTarget target;
+
+    private int powerPercent;
+    private DamageType damageType = DamageType.PHYSICAL;
+    private int healPercent;
+    private int drainPercent;
+    private StatusType statusType;
+    private int statusChance;
+    private int statusDuration;
+    private int statusMagnitude;
+
+    public Skill(String id, String name, String description, CharacterClass owner,
+                 int requiredLevel, int mpCost, int cooldownTurns, SkillTarget target) {
+        this.id = id;
+        this.name = name;
+        this.description = description;
+        this.owner = owner;
+        this.requiredLevel = Math.max(1, requiredLevel);
+        this.mpCost = Math.max(0, mpCost);
+        this.cooldownTurns = Math.max(0, cooldownTurns);
+        this.target = target;
+    }
+
+    /** Makes this skill deal damage, where {@code percent} is attack-scaling. */
+    public Skill withDamage(int percent, DamageType type) {
+        this.powerPercent = percent;
+        this.damageType = type;
+        return this;
+    }
+
+    /** Makes this skill heal its target for a percentage of the target's max HP. */
+    public Skill withHeal(int percent) {
+        this.healPercent = percent;
+        return this;
+    }
+
+    /** Heals the caster for a percentage of the damage dealt. */
+    public Skill withDrain(int percent) {
+        this.drainPercent = percent;
+        return this;
+    }
+
+    /** Adds a chance to apply a status effect. */
+    public Skill withStatus(StatusType type, int chancePercent, int durationTurns, int magnitude) {
+        this.statusType = type;
+        this.statusChance = chancePercent;
+        this.statusDuration = durationTurns;
+        this.statusMagnitude = magnitude;
+        return this;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public CharacterClass getOwner() {
+        return owner;
+    }
+
+    public int getRequiredLevel() {
+        return requiredLevel;
+    }
+
+    public int getMpCost() {
+        return mpCost;
+    }
+
+    public int getCooldownTurns() {
+        return cooldownTurns;
+    }
+
+    public SkillTarget getTarget() {
+        return target;
+    }
+
+    public int getPowerPercent() {
+        return powerPercent;
+    }
+
+    public DamageType getDamageType() {
+        return damageType;
+    }
+
+    public int getHealPercent() {
+        return healPercent;
+    }
+
+    public int getDrainPercent() {
+        return drainPercent;
+    }
+
+    public StatusType getStatusType() {
+        return statusType;
+    }
+
+    public int getStatusChance() {
+        return statusChance;
+    }
+
+    public int getStatusDuration() {
+        return statusDuration;
+    }
+
+    public int getStatusMagnitude() {
+        return statusMagnitude;
+    }
+
+    public boolean dealsDamage() {
+        return powerPercent > 0;
+    }
+
+    @Override
+    public String toString() {
+        return name + " (" + mpCost + " MP)";
+    }
+}
