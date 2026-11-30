@@ -80,4 +80,4 @@ Both team members have reviewed the principles and responsibilities described in
 | Member | Name | Confirmation |
 |---|---|---|
 | Member 1 | [XIEZHIXIAN] | Confirmed |
-| Member 2 | [Teammate's Full Name] | Confirmed |
+| Member 2 | [HUANG RUI] | Confirmed |
