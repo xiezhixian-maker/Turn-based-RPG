@@ -18,6 +18,11 @@ public class GameCharacterTest
         testNormalAttack();
         testHealthLimits();
         testDeathAndHealthBar();
+        testSpell();
+        testNoMana();
+        testShield();
+        testMagicLimits();
+        testMagicShieldDirectly();
         testBattleHeroesWin();
         testBattleBossWins();
 
@@ -89,11 +94,92 @@ public class GameCharacterTest
                 character.getHealthBar(10).equals("----------"));
     }
 
+    /** A spell costs magic points and deals its fixed damage through takeDamage. */
+    private static void testSpell()
+    {
+        GameCharacter caster = new GameCharacter("Caster", 100, 10, 30, 0);
+        GameCharacter target = new GameCharacter("Target", 100, 10);
+
+        caster.castSpell(target);
+
+        check("a spell does 20 damage", target.getHealthPoint() == 80);
+        check("a spell costs 10 magic points", caster.getMagicPoint() == 20);
+        check("max magic points stay unchanged", caster.getMaxMagicPoint() == 30);
+    }
+
+    /** Without enough mana the caster must fall back to a normal attack. */
+    private static void testNoMana()
+    {
+        GameCharacter caster = new GameCharacter("Caster", 100, 12, 0, 0);
+        GameCharacter target = new GameCharacter("Target", 100, 10);
+
+        caster.castSpell(target);
+
+        check("a caster without mana uses a normal attack",
+                target.getHealthPoint() == 88);
+        check("magic points do not go below zero", caster.getMagicPoint() == 0);
+    }
+
+    /** A shield absorbs incoming damage before any HP is lost. */
+    private static void testShield()
+    {
+        GameCharacter tank = new GameCharacter("Tank", 100, 10, 30, 15);
+
+        tank.takeDamage(10);
+        check("shield absorbs damage before HP",
+                tank.getHealthPoint() == 100 && tank.getShieldPoint() == 5);
+
+        tank.takeDamage(10);
+        check("damage beyond the shield reaches HP",
+                tank.getHealthPoint() == 95 && tank.getShieldPoint() == 0);
+
+        tank.takeDamage(10);
+        check("HP drops normally once the shield is gone",
+                tank.getHealthPoint() == 85);
+    }
+
+    /** Magic points are clamped and the old constructor keeps a sane default. */
+    private static void testMagicLimits()
+    {
+        GameCharacter character = new GameCharacter("Character", 50, 10, 30, 0);
+
+        character.setMagicPoint(999);
+        check("magic points cannot go above max",
+                character.getMagicPoint() == 30);
+
+        character.setMagicPoint(-5);
+        check("magic points cannot go below zero",
+                character.getMagicPoint() == 0);
+
+        GameCharacter legacy = new GameCharacter("Legacy", 50, 10);
+        check("legacy constructor gets 30 MP and no shield",
+                legacy.getMagicPoint() == 30
+                        && legacy.getMaxMagicPoint() == 30
+                        && legacy.getShieldPoint() == 0);
+    }
+
+    /** The extracted class must also behave correctly when used on its own. */
+    private static void testMagicShieldDirectly()
+    {
+        MagicShield resources = new MagicShield(10, 5);
+
+        check("hasMana accepts the exact cost", resources.hasMana(10));
+        check("hasMana rejects a higher cost", !resources.hasMana(11));
+
+        resources.spendMana(10);
+        check("spending mana clamps at zero",
+                resources.getMagicPoint() == 0);
+
+        check("shield absorbs up to its value and returns the rest",
+                resources.absorbDamage(8) == 3
+                        && resources.getShieldPoint() == 0);
+    }
+
     /** The hero is much stronger here, so the battle must end in a victory. */
     private static void testBattleHeroesWin()
     {
         ArrayList<GameCharacter> heroes = new ArrayList<GameCharacter>();
-        GameCharacter hero = new GameCharacter("Hero", 100, 50);
+        GameCharacter hero = new GameCharacter("Hero", 100, 50, 30, 20);
 
         heroes.add(hero);
 
@@ -103,6 +189,8 @@ public class GameCharacterTest
 
         check("battle ends when the boss is dead", boss.isDead());
         check("the hero survives this battle", !hero.isDead());
+        check("the hero shield absorbed the counterattack",
+                hero.getHealthPoint() == 100 && hero.getShieldPoint() == 10);
     }
 
     /** The boss one-shots the hero here, so the battle must end in a defeat. */

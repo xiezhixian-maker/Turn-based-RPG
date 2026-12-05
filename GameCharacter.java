@@ -1,8 +1,9 @@
 /**
  * Base class for all characters in the game.
  *
- * <p>Every character shares the same data (name, health, strength) and the
- * same two extension points:
+ * <p>Every character shares the same data (name, health, strength) and owns a
+ * {@link MagicShield} that holds its magic points and shield. The two
+ * extension points are:
  * <ul>
  *   <li>{@link #takeDamage(int)} decides how incoming damage is applied;</li>
  *   <li>{@link #act(GameCharacter)} decides what the character does in one
@@ -18,6 +19,12 @@ public class GameCharacter
 {
     /* data: instance variables */
 
+    /** Magic point cost of one spell. */
+    private static final int SPELL_COST = 10;
+
+    /** Damage dealt by one spell. */
+    private static final int SPELL_DAMAGE = 20;
+
     /** Display name, also used in every battle log line. */
     private String name;
 
@@ -30,36 +37,59 @@ public class GameCharacter
     /** Base attack power; subclasses may scale it in getAttackPower(). */
     private int strength;
 
+    /**
+     * Magic points and shield, grouped in their own class. Composition keeps
+     * the rules for those two resources out of this class.
+     */
+    private MagicShield magicShield;
+
     /* Constructors */
 
-    /** Creates an unnamed character with the default 50 HP and 50 strength. */
+    /** Creates an unnamed character with 50 HP, 50 strength and 30 MP. */
     public GameCharacter()
     {
         this("");
     }
 
-    /** Creates a named character with the default 50 HP and 50 strength. */
+    /** Creates a named character with the default 50 HP, 50 strength, 30 MP. */
     public GameCharacter(String characterName)
     {
-        this(characterName, 50, 50);
+        this(characterName, 50, 50, 30, 0);
+    }
+
+    /**
+     * Creates a named character without an initial shield.
+     *
+     * <p>This constructor keeps the original three-argument signature; the
+     * character gets 30 magic points and no shield.
+     */
+    public GameCharacter(String characterName, int initHp, int initStr)
+    {
+        this(characterName, initHp, initStr, 30, 0);
     }
 
     /**
      * Creates a fully specified character.
      *
      * <p>The starting HP is also stored as the maximum HP, so health bars and
-     * healing have a well defined upper bound.
+     * healing have a well defined upper bound. Magic points and shield are
+     * passed straight to a new {@link MagicShield}, which clamps negative
+     * values to 0.
      *
      * @param characterName display name
      * @param initHp        starting and maximum health
      * @param initStr       base attack power
+     * @param initMp        starting and maximum magic points
+     * @param initShield    starting shield
      */
-    public GameCharacter(String characterName, int initHp, int initStr)
+    public GameCharacter(String characterName, int initHp, int initStr,
+            int initMp, int initShield)
     {
         name = characterName;
         healthPoint = initHp;
         maxHealthPoint = initHp;
         strength = initStr;
+        magicShield = new MagicShield(initMp, initShield);
     }
 
     /* Methods */
@@ -70,13 +100,18 @@ public class GameCharacter
         System.out.println("Name: " + name);
         System.out.println("HP: " + healthPoint + "/" + maxHealthPoint);
         System.out.println("Strength: " + strength);
+        System.out.println("Magic Point: " + getMagicPoint()
+                + "/" + getMaxMagicPoint());
+        System.out.println("Shield: " + getShieldPoint());
     }
 
     /** Returns a compact one-line status for the round-by-round battle log. */
     public String getStatusLine()
     {
         return name + " [" + getHealthBar(20) + "] "
-                + healthPoint + "/" + maxHealthPoint;
+                + healthPoint + "/" + maxHealthPoint
+                + " | MP " + getMagicPoint() + "/" + getMaxMagicPoint()
+                + " | Shield " + getShieldPoint();
     }
 
     /**
@@ -125,6 +160,31 @@ public class GameCharacter
     }
 
     /**
+     * Casts a spell: costs 10 magic points and deals 20 damage.
+     *
+     * <p>The cost is paid through {@link MagicShield#spendMana(int)}, and the
+     * damage goes through {@link #takeDamage(int)} as usual, so an enemy shield
+     * can absorb it. Without enough magic points the character falls back to a
+     * normal attack, so a turn is never wasted.
+     */
+    public void castSpell(GameCharacter enemy)
+    {
+        if (!magicShield.hasMana(SPELL_COST))
+        {
+            System.out.println(name + " has not enough magic points and attacks instead.");
+            attack(enemy);
+            return;
+        }
+
+        magicShield.spendMana(SPELL_COST);
+
+        System.out.println(name + " casts a spell on " + enemy.getName()
+                + " for " + SPELL_DAMAGE + " damage.");
+
+        enemy.takeDamage(SPELL_DAMAGE);
+    }
+
+    /**
      * Returns the damage of a normal attack.
      *
      * <p>Subclasses override this to change their output; a raging boss, for
@@ -138,10 +198,10 @@ public class GameCharacter
     /**
      * Applies incoming damage to this character.
      *
-     * <p>All attacks end up here. Because setHealthPoint() clamps the result to
-     * 0..maxHealthPoint, no subclass has to repeat those checks; a subclass may
-     * still override this method to reduce the damage first (for example with
-     * armor).
+     * <p>The {@link MagicShield} is asked first: its shield soaks as much as
+     * it can, and only the remaining damage reaches the health points. Because
+     * setHealthPoint() clamps the result to 0..maxHealthPoint, no subclass has
+     * to repeat those checks.
      */
     public void takeDamage(int damage)
     {
@@ -149,14 +209,20 @@ public class GameCharacter
         if (damage < 0)
             damage = 0;
 
-        setHealthPoint(healthPoint - damage);
+        int remaining = magicShield.absorbDamage(damage);
+        int absorbed = damage - remaining;
+
+        if (absorbed > 0)
+            System.out.println(name + "'s shield absorbs " + absorbed + " damage.");
+
+        setHealthPoint(healthPoint - remaining);
     }
 
     /**
      * Performs one turn of action; {@link Battle} calls this once per round.
      *
      * <p>The default behavior is a normal attack. Subclasses override it when
-     * their turn should use a skill instead.
+     * their turn should cast a spell or use another skill instead.
      */
     public void act(GameCharacter enemy)
     {
@@ -215,5 +281,32 @@ public class GameCharacter
     public void setStrength(int updateStrength)
     {
         strength = updateStrength;
+    }
+
+    /* the two resource accessors delegate to MagicShield */
+
+    public int getMagicPoint()
+    {
+        return magicShield.getMagicPoint();
+    }
+
+    public void setMagicPoint(int updateMagicPoint)
+    {
+        magicShield.setMagicPoint(updateMagicPoint);
+    }
+
+    public int getMaxMagicPoint()
+    {
+        return magicShield.getMaxMagicPoint();
+    }
+
+    public int getShieldPoint()
+    {
+        return magicShield.getShieldPoint();
+    }
+
+    public void setShieldPoint(int updateShieldPoint)
+    {
+        magicShield.setShieldPoint(updateShieldPoint);
     }
 }
