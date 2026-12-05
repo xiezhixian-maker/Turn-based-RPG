@@ -1,5 +1,6 @@
 # Compiled output
 out/
+out-test/
 *.class
 
 # Local save file created by the game
