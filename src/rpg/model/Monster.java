@@ -6,6 +6,10 @@ import java.util.List;
 /**
  * A monster: a {@link GameCharacter} with a reward, an AI profile and a drop table.
  * Instances are created fresh for every battle by {@code rpg.data.GameData}.
+ *
+ * <p>A monster can stand in the front or the back row, and can own an optional
+ * {@link HealingBehaviour}. Both are plain data on this class, which keeps the
+ * AI free of monster-specific subclasses.</p>
  */
 public class Monster extends GameCharacter {
 
@@ -14,6 +18,9 @@ public class Monster extends GameCharacter {
     private final int goldReward;
     private final AiType aiType;
     private final List<Drop> drops = new ArrayList<>();
+
+    private MonsterRow row = MonsterRow.FRONT;
+    private HealingBehaviour healing;
 
     public Monster(String id, String name, int level, StatBlock stats,
                    int expReward, int goldReward, AiType aiType) {
@@ -26,6 +33,18 @@ public class Monster extends GameCharacter {
 
     public Monster addDrop(String itemId, int chancePercent, int amount) {
         drops.add(new Drop(itemId, chancePercent, amount));
+        return this;
+    }
+
+    /** Sets the battle row; null is treated as the front row. */
+    public Monster withRow(MonsterRow row) {
+        setRow(row);
+        return this;
+    }
+
+    /** Attaches the healing behaviour used by the SUPPORT AI. */
+    public Monster withHealing(HealingBehaviour healing) {
+        this.healing = healing;
         return this;
     }
 
@@ -49,14 +68,25 @@ public class Monster extends GameCharacter {
         return drops;
     }
 
-    /** Healing skills are used by the SUPPORT AI; null when the monster has none. */
-    public Skill findHealingSkill() {
-        for (Skill skill : skills) {
-            if (skill.getHealPercent() > 0) {
-                return skill;
-            }
-        }
-        return null;
+    public MonsterRow getRow() {
+        return row;
+    }
+
+    /** Sets the battle row; null is treated as the front row. */
+    public void setRow(MonsterRow row) {
+        this.row = row == null ? MonsterRow.FRONT : row;
+    }
+
+    public HealingBehaviour getHealing() {
+        return healing;
+    }
+
+    /**
+     * True for the orc family. All orc ids start with {@code orc}, which is all
+     * the row and healing rules need to know.
+     */
+    public boolean isOrc() {
+        return id.startsWith("orc");
     }
 
     /** One entry of a monster's loot table. */

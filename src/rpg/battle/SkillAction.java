@@ -58,17 +58,23 @@ public class SkillAction implements BattleAction {
                 break;
             case SINGLE_ENEMY:
             default:
-                Combatant actualTarget = target != null && target.isAlive() ? target : context.firstLivingMonster();
+                Combatant actualTarget = target != null && target.isAlive()
+                        ? target
+                        : context.firstTargetableMonster();
+                if (actualTarget == null && skill.getHealPercent() > 0) {
+                    actualTarget = actor;
+                }
                 if (actualTarget != null) {
                     apply(context, actor, actualTarget, result);
                 }
                 break;
         }
+        applySelfStatus(actor, result);
         return result;
     }
 
     private void apply(BattleContext context, Combatant actor, Combatant target, ActionResult result) {
-        if (skill.getHealPercent() > 0) {
+        if (skill.getHealPercent() > 0 && target.getHp() < target.getMaxHp()) {
             int amount = Math.max(1, target.getMaxHp() * skill.getHealPercent() / 100);
             int before = target.getHp();
             target.heal(amount);
@@ -93,9 +99,22 @@ public class SkillAction implements BattleAction {
             }
         }
 
-        if (skill.getStatusType() != null && context.getRng().chance(skill.getStatusChance())) {
-            target.addStatus(new StatusEffect(skill.getStatusType(), skill.getStatusDuration(), skill.getStatusMagnitude()));
+        if (skill.getStatusType() != null && target.isAlive()
+                && context.getRng().chance(skill.getStatusChance())) {
+            target.addStatus(new StatusEffect(skill.getStatusType(), skill.getStatusDuration(),
+                    skill.getStatusMagnitude()));
             result.add(target.getName() + " is affected by " + skill.getStatusType().getDisplayName() + ".");
         }
+    }
+
+    /** Reckless skills put a status on the caster itself after they resolve. */
+    private void applySelfStatus(Combatant actor, ActionResult result) {
+        if (skill.getSelfStatusType() == null || !actor.isAlive()) {
+            return;
+        }
+        actor.addStatus(new StatusEffect(skill.getSelfStatusType(), skill.getSelfStatusDuration(),
+                skill.getSelfStatusMagnitude()));
+        result.add(actor.getName() + " is affected by "
+                + skill.getSelfStatusType().getDisplayName() + ".");
     }
 }

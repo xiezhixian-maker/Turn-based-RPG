@@ -6,6 +6,7 @@ import rpg.model.BattleRecord;
 import rpg.model.Combatant;
 import rpg.model.Item;
 import rpg.model.Monster;
+import rpg.model.MonsterRow;
 import rpg.model.Player;
 import rpg.model.Skill;
 import rpg.util.Text;
@@ -116,26 +117,30 @@ public class ConsoleView {
         }
     }
 
-    /** The battle screen: round number, monsters and the player's vitals. */
+    /** The battle screen: round number, monsters (front row first) and the player's vitals. */
     public void battleState(BattleContext context) {
         blank();
         line(Text.repeat('=', WIDTH));
         line("Round " + context.getRound());
         line(Text.repeat('-', WIDTH));
-        List<Monster> monsters = context.getMonsters();
+        List<Monster> monsters = context.getMonstersInOrder();
         for (int i = 0; i < monsters.size(); i++) {
             Monster monster = monsters.get(i);
             if (!monster.isAlive()) {
                 line(String.format("%2d) %-18s DEFEATED", i + 1, monster.getName()));
                 continue;
             }
-            line(String.format("%2d) %-18s Lv.%d  HP %3d/%3d %s", i + 1, monster.getName(),
+            String rowTag = monster.getRow() == MonsterRow.BACK ? "  (back row)" : "";
+            line(String.format("%2d) %-18s Lv.%d  HP %3d/%3d %s%s", i + 1, monster.getName(),
                     monster.getLevel(), monster.getHp(), monster.getMaxHp(),
-                    bar(monster.getHp(), monster.getMaxHp(), 12)));
+                    bar(monster.getHp(), monster.getMaxHp(), 12), rowTag));
             String statuses = statusText(monster);
             if (!statuses.isEmpty()) {
                 line("    " + statuses);
             }
+        }
+        if (hasProtectedBackRow(context)) {
+            line("Back-row enemies are protected while the front row is alive.");
         }
         line(Text.repeat('-', WIDTH));
         Player player = context.getPlayer();
@@ -148,6 +153,15 @@ public class ConsoleView {
         if (!playerStatuses.isEmpty()) {
             line("Status: " + playerStatuses);
         }
+    }
+
+    private static boolean hasProtectedBackRow(BattleContext context) {
+        for (Monster monster : context.getLivingMonsters()) {
+            if (context.isProtected(monster)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String statusText(Combatant combatant) {
@@ -195,6 +209,10 @@ public class ConsoleView {
         line("(halves incoming damage this round) or try to flee.");
         line("Higher SPD acts first; a critical hit deals 1.75x damage.");
         line("Poison deals 5% of max HP per turn, stun skips a turn.");
+        line("");
+        line("Orcs stand in the front row. Goblins behind them are protected while");
+        line("any front-row enemy is alive; skills that hit all enemies ignore rows.");
+        line("Some monsters heal their allies, so break the front row first.");
         line("");
         line("The inn restores HP and MP for 10 gold per level.");
         line("Progress can be saved to savegame.txt from the camp menu.");

@@ -26,6 +26,8 @@ Software Engineering final team project (2022, team of two).
   and an equipment menu that recomputes derived stats.
 - **Progression** — an EXP curve, automatic level-ups, three regions of four encounters each,
   a boss per region, and a full heal in exchange for gold at the inn.
+- **Monster families** — an orc front line and a goblin retinue, with row
+  protection and monsters that heal their allies.
 - **Persistence and history** — save and load the whole run to `savegame.txt`, and review the
   last battles on the character sheet.
 
@@ -88,8 +90,53 @@ Battle commands:
 | 4 | Defend | Halves incoming damage until your next turn. |
 | 5 | Flee | 60 % base chance, improved by your SPD, capped at 90 %. |
 
+Orcs and goblins use battle rows: orcs stand in front and protect the goblins behind them,
+so break the front row — or use a skill that hits all enemies — before going after a healer.
+
 Every region ends with a boss after four victories. Defeat costs half of your gold, but your
 character survives and is healed — the run only ends when you clear the third boss.
+
+## Monsters
+
+Monsters belong to two families. Orcs form the front line; goblins follow them as a retinue.
+
+| Family | Monster | Role |
+| --- | --- | --- |
+| Orc | Orc Bulwark | Front-row tank: high HP and DEF, Iron Guard, Shield Slam |
+| Orc | Orc Ravager | Front-row damage: Blood Frenzy, Reckless Cleave |
+| Orc | Orc Warcaster | Hybrid caster: Flame Bolt, Hex of Weakness, heals allies |
+| Goblin | Goblin Warrior | Fast melee, Cheap Shot stun |
+| Goblin | Goblin Mage | Magic damage and poison |
+| Goblin | Goblin Priest | Heals allies, Warding Chant, Field Prayer |
+
+Goblins only appear alongside orcs in the second region, where hand-built warbands
+replace part of the random encounters.
+
+### Rows and protection
+
+Every monster stands in the front row or the back row. Orcs always stand in the front.
+Goblins drop to the back row whenever an encounter contains at least one orc. While
+any front-row monster is alive:
+
+- single-target attacks and skills can only choose front-row monsters;
+- skills that hit all enemies ignore rows and strike every monster;
+- the back row becomes targetable as soon as the front row is empty.
+
+This makes "kill the healer first" a real decision: a Goblin Priest hides behind orcs
+and keeps them alive, so break the front row or use an area skill.
+
+### Healing monsters
+
+Some monsters heal their allies. A healer follows a fixed priority:
+
+1. emergency self-heal below 30% HP;
+2. group heal when at least two allies are wounded;
+3. the most wounded front-row (orc) ally;
+4. any other wounded ally;
+5. top itself up.
+
+Every heal costs MP, so a healer eventually runs dry. Its behaviour lives in a
+`HealingBehaviour` object attached to the monster, not in a monster subclass.
 
 ## Project structure
 

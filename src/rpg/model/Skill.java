@@ -31,6 +31,10 @@ public class Skill {
     private int statusDuration;
     private int statusMagnitude;
 
+    private StatusType selfStatusType;
+    private int selfStatusDuration;
+    private int selfStatusMagnitude;
+
     public Skill(String id, String name, String description, CharacterClass owner,
                  int requiredLevel, int mpCost, int cooldownTurns, SkillTarget target) {
         this.id = id;
@@ -68,6 +72,18 @@ public class Skill {
         this.statusChance = chancePercent;
         this.statusDuration = durationTurns;
         this.statusMagnitude = magnitude;
+        return this;
+    }
+
+    /**
+     * Adds a status effect that lands on the caster after the skill resolves.
+     * Used by reckless attacks such as Reckless Cleave, which lowers the
+     * attacker's own defense.
+     */
+    public Skill withSelfStatus(StatusType type, int durationTurns, int magnitude) {
+        this.selfStatusType = type;
+        this.selfStatusDuration = durationTurns;
+        this.selfStatusMagnitude = magnitude;
         return this;
     }
 
@@ -133,6 +149,18 @@ public class Skill {
 
     public int getStatusMagnitude() {
         return statusMagnitude;
+    }
+
+    public StatusType getSelfStatusType() {
+        return selfStatusType;
+    }
+
+    public int getSelfStatusDuration() {
+        return selfStatusDuration;
+    }
+
+    public int getSelfStatusMagnitude() {
+        return selfStatusMagnitude;
     }
 
     public boolean dealsDamage() {

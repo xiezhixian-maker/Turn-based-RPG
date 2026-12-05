@@ -8,9 +8,11 @@ import java.util.Map;
 import rpg.model.AiType;
 import rpg.model.CharacterClass;
 import rpg.model.DamageType;
+import rpg.model.HealingBehaviour;
 import rpg.model.Item;
 import rpg.model.ItemType;
 import rpg.model.Monster;
+import rpg.model.MonsterRow;
 import rpg.model.Skill;
 import rpg.model.SkillTarget;
 import rpg.model.StatBlock;
@@ -140,6 +142,57 @@ public final class GameData {
         add(new Skill("dark_heal", "Dark Heal", "Restores 30% of an ally's max HP.",
                 null, 1, 10, 2, SkillTarget.SINGLE_ENEMY)
                 .withHeal(30));
+
+        // Orc warband skills (monster-only, so owner is null).
+        add(new Skill("iron_guard", "Iron Guard", "Raises own DEF by 40% for 3 turns.",
+                null, 1, 8, 0, SkillTarget.SELF)
+                .withStatus(StatusType.DEFENSE_UP, 100, 3, 40));
+        add(new Skill("shield_slam", "Shield Slam", "130% physical damage, 30% chance to stun for 1 turn.",
+                null, 1, 10, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(130, DamageType.PHYSICAL)
+                .withStatus(StatusType.STUN, 30, 1, 0));
+        add(new Skill("blood_frenzy", "Blood Frenzy", "Raises own ATK by 30% for 3 turns.",
+                null, 1, 8, 0, SkillTarget.SELF)
+                .withStatus(StatusType.ATTACK_UP, 100, 3, 30));
+        add(new Skill("reckless_cleave", "Reckless Cleave",
+                "160% physical damage, but lowers own DEF by 20% for 2 turns.",
+                null, 1, 12, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(160, DamageType.PHYSICAL)
+                .withSelfStatus(StatusType.DEFENSE_DOWN, 2, 20));
+        add(new Skill("flame_bolt", "Flame Bolt", "A bolt of fire. 140% magic damage.",
+                null, 1, 10, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(140, DamageType.MAGIC));
+        add(new Skill("hex_of_weakness", "Hex of Weakness", "Lowers a target's DEF by 25% for 3 turns.",
+                null, 1, 8, 0, SkillTarget.SINGLE_ENEMY)
+                .withStatus(StatusType.DEFENSE_DOWN, 100, 3, 25));
+        add(new Skill("rite_of_blood", "Rite of Blood", "Restores 30% of an ally's max HP.",
+                null, 1, 12, 0, SkillTarget.SINGLE_ENEMY)
+                .withHeal(30));
+
+        // Goblin skills.
+        add(new Skill("rusty_stab", "Rusty Stab", "110% physical damage.",
+                null, 1, 5, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(110, DamageType.PHYSICAL));
+        add(new Skill("cheap_shot", "Cheap Shot", "90% physical damage, 25% chance to stun for 1 turn.",
+                null, 1, 7, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(90, DamageType.PHYSICAL)
+                .withStatus(StatusType.STUN, 25, 1, 0));
+        add(new Skill("spark", "Spark", "120% magic damage.",
+                null, 1, 6, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(120, DamageType.MAGIC));
+        add(new Skill("ember_bolt", "Ember Bolt", "150% magic damage, 20% chance to poison for 2 turns.",
+                null, 1, 12, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(150, DamageType.MAGIC)
+                .withStatus(StatusType.POISON, 20, 2, 5));
+        add(new Skill("mend", "Mend", "Restores 20% of an ally's max HP.",
+                null, 1, 10, 0, SkillTarget.SINGLE_ENEMY)
+                .withHeal(20));
+        add(new Skill("warding_chant", "Warding Chant", "Raises an ally's DEF by 25% for 3 turns.",
+                null, 1, 8, 0, SkillTarget.SINGLE_ENEMY)
+                .withStatus(StatusType.DEFENSE_UP, 100, 3, 25));
+        add(new Skill("field_prayer", "Field Prayer", "Restores 15% of max HP to every ally.",
+                null, 1, 16, 0, SkillTarget.ALL_ENEMIES)
+                .withHeal(15));
     }
 
     private static void register(Item item) {
@@ -200,8 +253,24 @@ public final class GameData {
 
     // --------------------------------------------------------------- monsters
 
+    /**
+     * Fixed stage-two warbands. These are the encounters where orcs and goblins
+     * fight together, so they are also what exercises the row rule.
+     */
+    private static final String[][] STAGE_TWO_WARBANDS = {
+            {"goblin_warrior", "goblin_warrior", "goblin_mage"},
+            {"orc_ravager", "orc_bulwark"},
+            {"orc_ravager", "goblin_priest"},
+            {"orc_bulwark", "goblin_warrior", "goblin_mage"},
+            {"orc_bulwark", "orc_ravager", "orc_warcaster", "goblin_priest"}
+    };
+
     /** 1-2 monsters in the early stages, up to 3 later on. */
     public static List<Monster> randomEncounter(int stage, Rng rng) {
+        // Stage two sometimes sends a hand-built warband instead of a random pool.
+        if (stage == 2 && rng.chance(55)) {
+            return warband(rng);
+        }
         String[] pool = poolFor(stage);
         int count = 1 + rng.nextInt(stage >= 2 ? 3 : 2);
         List<Monster> monsters = new ArrayList<>();
@@ -209,7 +278,61 @@ public final class GameData {
             String id = pool[rng.nextInt(pool.length)];
             monsters.add(create(id, count > 1 ? " " + (char) ('A' + i) : ""));
         }
+        applyRows(monsters);
         return monsters;
+    }
+
+    /** Builds one of the fixed stage-two warbands. */
+    private static List<Monster> warband(Rng rng) {
+        String[] ids = STAGE_TWO_WARBANDS[rng.nextInt(STAGE_TWO_WARBANDS.length)];
+        List<Monster> monsters = new ArrayList<>();
+        for (int i = 0; i < ids.length; i++) {
+            monsters.add(create(ids[i], suffixFor(ids, i)));
+        }
+        applyRows(monsters);
+        return monsters;
+    }
+
+    /** Appends A, B, C... to duplicated ids so the log can tell them apart. */
+    private static String suffixFor(String[] ids, int index) {
+        int total = 0;
+        for (String id : ids) {
+            if (id.equals(ids[index])) {
+                total++;
+            }
+        }
+        if (total <= 1) {
+            return "";
+        }
+        int seen = 0;
+        for (int i = 0; i <= index; i++) {
+            if (ids[i].equals(ids[index])) {
+                seen++;
+            }
+        }
+        return " " + (char) ('A' + seen - 1);
+    }
+
+    /**
+     * Puts orcs in the front row. Goblins drop to the back row whenever an orc is
+     * present; in a goblin-only encounter they count as the front row.
+     */
+    private static void applyRows(List<Monster> monsters) {
+        boolean hasOrc = false;
+        for (Monster monster : monsters) {
+            if (monster.isOrc()) {
+                hasOrc = true;
+            }
+        }
+        for (Monster monster : monsters) {
+            if (monster.isOrc()) {
+                monster.setRow(MonsterRow.FRONT);
+            } else if (hasOrc && monster.getId().startsWith("goblin")) {
+                monster.setRow(MonsterRow.BACK);
+            } else {
+                monster.setRow(MonsterRow.FRONT);
+            }
+        }
     }
 
     public static Monster boss(int stage) {
@@ -222,6 +345,11 @@ public final class GameData {
             default:
                 return create("dragon", "");
         }
+    }
+
+    /** Creates one monster by id; used by warbands and self-tests. */
+    public static Monster monster(String id) {
+        return create(id, "");
     }
 
     private static String[] poolFor(int stage) {
@@ -286,6 +414,49 @@ public final class GameData {
                         "flame_breath")
                         .addDrop("dragon_scale", 100, 1)
                         .addDrop("hi_potion", 100, 2);
+
+            // ------------------------------------------------- orc warband
+            case "orc_bulwark":
+                return withSkills(new Monster("orc_bulwark", "Orc Bulwark" + suffix, 5,
+                        new StatBlock(150, 15, 15, 15, 5, 3), 70, 25, AiType.DEFENSIVE),
+                        "iron_guard", "shield_slam")
+                        .addDrop("steel_armor", 12, 1)
+                        .addDrop("potion", 60, 2);
+            case "orc_ravager":
+                return withSkills(new Monster("orc_ravager", "Orc Ravager" + suffix, 5,
+                        new StatBlock(100, 15, 20, 9, 8, 8), 60, 22, AiType.AGGRESSIVE),
+                        "blood_frenzy", "reckless_cleave")
+                        .addDrop("iron_sword", 15, 1)
+                        .addDrop("potion", 50, 1);
+            case "orc_warcaster":
+                return withSkills(new Monster("orc_warcaster", "Orc Warcaster" + suffix, 6,
+                        new StatBlock(85, 55, 16, 7, 9, 6), 75, 28, AiType.SUPPORT),
+                        "flame_bolt", "hex_of_weakness")
+                        .withHealing(new HealingBehaviour(skill("rite_of_blood")))
+                        .addDrop("mana_ring", 8, 1)
+                        .addDrop("ether", 35, 1);
+
+            // ------------------------------------------------- goblin retinue
+            case "goblin_warrior":
+                return withSkills(new Monster("goblin_warrior", "Goblin Warrior" + suffix, 3,
+                        new StatBlock(70, 10, 12, 6, 11, 8), 30, 10, AiType.AGGRESSIVE),
+                        "rusty_stab", "cheap_shot")
+                        .addDrop("potion", 50, 1);
+            case "goblin_mage":
+                return withSkills(new Monster("goblin_mage", "Goblin Mage" + suffix, 3,
+                        new StatBlock(55, 40, 11, 4, 12, 7), 35, 12, AiType.RANDOM),
+                        "spark", "ember_bolt")
+                        .addDrop("ether", 30, 1);
+            case "goblin_priest":
+                return withSkills(new Monster("goblin_priest", "Goblin Priest" + suffix, 4,
+                        new StatBlock(65, 45, 9, 5, 10, 5), 40, 14, AiType.SUPPORT),
+                        "warding_chant")
+                        .withHealing(new HealingBehaviour(skill("mend"), skill("field_prayer"),
+                                HealingBehaviour.DEFAULT_ALLY_THRESHOLD,
+                                HealingBehaviour.DEFAULT_SELF_THRESHOLD))
+                        .addDrop("antidote", 25, 1)
+                        .addDrop("potion", 40, 1);
+
             default:
                 throw new IllegalArgumentException("unknown monster id: " + id);
         }
@@ -298,3 +469,4 @@ public final class GameData {
         return monster;
     }
 }
+

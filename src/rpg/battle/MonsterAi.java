@@ -3,6 +3,7 @@ package rpg.battle;
 import java.util.ArrayList;
 import java.util.List;
 import rpg.model.Combatant;
+import rpg.model.HealingBehaviour;
 import rpg.model.Monster;
 import rpg.model.Player;
 import rpg.model.Skill;
@@ -13,6 +14,9 @@ import rpg.util.Rng;
  * Turns a monster's {@link rpg.model.AiType} into an action. Keeping this out of
  * {@code Monster} means the model stays a plain data holder and the decision logic
  * can be swapped or tested on its own.
+ *
+ * <p>Support monsters delegate healing to their {@link HealingBehaviour}; the AI
+ * only decides what to do when no heal is needed.</p>
  */
 public class MonsterAi {
 
@@ -28,10 +32,12 @@ public class MonsterAi {
                 return new AttackAction(player);
 
             case SUPPORT: {
-                Monster wounded = mostWoundedAlly(self, context);
-                Skill heal = self.findHealingSkill();
-                if (heal != null && wounded != null && self.getMp() >= heal.getMpCost() && rng.chance(70)) {
-                    return new SkillAction(heal, wounded);
+                HealingBehaviour healing = self.getHealing();
+                if (healing != null) {
+                    HealingBehaviour.Decision decision = healing.decide(self, context.getLivingMonsters());
+                    if (decision != null) {
+                        return new SkillAction(decision.getSkill(), decision.getTarget());
+                    }
                 }
                 return skillOrAttack(self, player, rng);
             }
@@ -65,22 +71,5 @@ public class MonsterAi {
             return new SkillAction(usable.get(rng.nextInt(usable.size())), target);
         }
         return new AttackAction(target);
-    }
-
-    /** The wounded ally below 60% HP with the lowest ratio, or null. */
-    private Monster mostWoundedAlly(Monster self, BattleContext context) {
-        Monster best = null;
-        double lowestRatio = 0.6;
-        for (Monster monster : context.getLivingMonsters()) {
-            if (monster == self) {
-                continue;
-            }
-            double ratio = (double) monster.getHp() / monster.getMaxHp();
-            if (ratio < lowestRatio) {
-                lowestRatio = ratio;
-                best = monster;
-            }
-        }
-        return best;
     }
 }

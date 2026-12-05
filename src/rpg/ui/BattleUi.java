@@ -80,24 +80,44 @@ public class BattleUi implements PlayerActionProvider {
     }
 
     private Monster chooseTarget(BattleContext context) {
-        List<Monster> living = context.getLivingMonsters();
-        if (living.isEmpty()) {
+        List<Monster> targets = context.getTargetableMonsters();
+        if (targets.isEmpty()) {
             return null;
         }
-        if (living.size() == 1) {
-            return living.get(0);
+        if (targets.size() == 1) {
+            return targets.get(0);
         }
-        view.heading("Choose a target");
-        for (int i = 0; i < living.size(); i++) {
-            Monster monster = living.get(i);
-            view.line(String.format("%2d) %-18s HP %3d/%3d", i + 1, monster.getName(),
-                    monster.getHp(), monster.getMaxHp()));
+        List<Monster> ordered = context.getMonstersInOrder();
+        while (true) {
+            view.heading("Choose a target");
+            for (int i = 0; i < ordered.size(); i++) {
+                Monster monster = ordered.get(i);
+                if (!monster.isAlive()) {
+                    view.line(String.format("%2d) %-18s DEFEATED", i + 1, monster.getName()));
+                    continue;
+                }
+                if (!targets.contains(monster)) {
+                    view.line(String.format("%2d) %-18s (protected)", i + 1, monster.getName()));
+                    continue;
+                }
+                view.line(String.format("%2d) %-18s HP %3d/%3d", i + 1, monster.getName(),
+                        monster.getHp(), monster.getMaxHp()));
+            }
+            Integer choice = input.readInt("Target (0 to cancel) > ", 0, ordered.size());
+            if (choice == null || choice == 0) {
+                return null;
+            }
+            Monster chosen = ordered.get(choice - 1);
+            if (!chosen.isAlive()) {
+                view.line("That target is already defeated.");
+                continue;
+            }
+            if (!targets.contains(chosen)) {
+                view.line("That target is in the back row and is still protected.");
+                continue;
+            }
+            return chosen;
         }
-        Integer choice = input.readInt("Target (0 to cancel) > ", 0, living.size());
-        if (choice == null || choice == 0) {
-            return null;
-        }
-        return living.get(choice - 1);
     }
 
     private BattleAction chooseSkill(Player player, BattleContext context) {

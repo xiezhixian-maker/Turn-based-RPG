@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import rpg.model.Combatant;
 import rpg.model.Monster;
+import rpg.model.MonsterRow;
 import rpg.model.Player;
 import rpg.util.Rng;
 
@@ -13,6 +14,9 @@ import rpg.util.Rng;
  *
  * <p>Actions receive this object, so they can read the current state and append
  * messages without holding a reference to the engine.</p>
+ *
+ * <p>The context is also the only place that knows about battle rows: monsters
+ * in the back row are protected while any front-row monster is alive.</p>
  */
 public class BattleContext {
 
@@ -75,6 +79,73 @@ public class BattleContext {
         return living;
     }
 
+    /**
+     * Monsters in the order the player sees them: front row first, then the back
+     * row, keeping the original order inside each row.
+     */
+    public List<Monster> getMonstersInOrder() {
+        List<Monster> ordered = new ArrayList<>();
+        for (Monster monster : monsters) {
+            if (monster.getRow() == MonsterRow.FRONT) {
+                ordered.add(monster);
+            }
+        }
+        for (Monster monster : monsters) {
+            if (monster.getRow() == MonsterRow.BACK) {
+                ordered.add(monster);
+            }
+        }
+        return ordered;
+    }
+
+    public List<Monster> getLivingMonstersInOrder() {
+        List<Monster> living = new ArrayList<>();
+        for (Monster monster : getMonstersInOrder()) {
+            if (monster.isAlive()) {
+                living.add(monster);
+            }
+        }
+        return living;
+    }
+
+    public boolean hasLivingFrontRow() {
+        for (Monster monster : monsters) {
+            if (monster.isAlive() && monster.getRow() == MonsterRow.FRONT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True while the monster sits in the back row and the front row still lives. */
+    public boolean isProtected(Monster monster) {
+        return monster.getRow() == MonsterRow.BACK && hasLivingFrontRow();
+    }
+
+    /**
+     * The monsters a single-target action may hit. The back row only becomes
+     * selectable once the front row is empty; area skills ignore this method.
+     */
+    public List<Monster> getTargetableMonsters() {
+        List<Monster> targetable = new ArrayList<>();
+        if (hasLivingFrontRow()) {
+            for (Monster monster : monsters) {
+                if (monster.isAlive() && monster.getRow() == MonsterRow.FRONT) {
+                    targetable.add(monster);
+                }
+            }
+        } else {
+            targetable.addAll(getLivingMonsters());
+        }
+        return targetable;
+    }
+
+    /** First reachable monster, used as the default target and by scripted players. */
+    public Monster firstTargetableMonster() {
+        List<Monster> targetable = getTargetableMonsters();
+        return targetable.isEmpty() ? null : targetable.get(0);
+    }
+
     public List<Combatant> getLivingCombatants() {
         List<Combatant> living = new ArrayList<>();
         for (Combatant combatant : getAllCombatants()) {
@@ -85,7 +156,7 @@ public class BattleContext {
         return living;
     }
 
-    /** First living monster, used as a default target. */
+    /** First living monster, ignoring rows. */
     public Monster firstLivingMonster() {
         for (Monster monster : monsters) {
             if (monster.isAlive()) {

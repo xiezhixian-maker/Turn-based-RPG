@@ -13,12 +13,15 @@ import rpg.battle.BattleOutcome;
 import rpg.battle.DefendAction;
 import rpg.battle.FleeAction;
 import rpg.battle.ItemAction;
+import rpg.battle.MonsterAi;
 import rpg.battle.PlayerActionProvider;
 import rpg.battle.SkillAction;
 import rpg.data.GameData;
 import rpg.model.CharacterClass;
+import rpg.model.HealingBehaviour;
 import rpg.model.Item;
 import rpg.model.Monster;
+import rpg.model.MonsterRow;
 import rpg.model.Player;
 import rpg.model.Skill;
 import rpg.model.StatusEffect;
@@ -44,6 +47,13 @@ public final class SelfTest {
         testLevelUp();
         testStatusTicking();
         testActionCommandContract();
+        testRowProtection();
+        testWarbandRows();
+        testHealingPriority();
+        testGroupHeal();
+        testHealerAiWiring();
+        testRecklessSelfStatus();
+        testAreaSkillsIgnoreRows();
         testBattlesTerminateWithValidState();
         testSaveLoadRoundTrip();
 
@@ -126,6 +136,159 @@ public final class SelfTest {
         check("defend command reports DEFEND", new DefendAction().getType() == ActionType.DEFEND);
         check("flee command reports FLEE", new FleeAction().getType() == ActionType.FLEE);
         check("every command has a readable label", !new AttackAction(monster).getLabel().isEmpty());
+    }
+
+    /**
+     * While the front row lives, single-target actions cannot reach the back row.
+     */
+    private static void testRowProtection() {
+        Player player = new Player("Front", CharacterClass.WARRIOR);
+        Monster orc = GameData.monster("orc_bulwark");
+        Monster goblin = GameData.monster("goblin_priest");
+        orc.setRow(MonsterRow.FRONT);
+        goblin.setRow(MonsterRow.BACK);
+        BattleContext context = new BattleContext(player, List.of(orc, goblin), new Rng(5));
+
+        check("only the front row is targetable", context.getTargetableMonsters().size() == 1
+                && context.getTargetableMonsters().get(0) == orc);
+        check("the back row is protected", context.isProtected(goblin));
+        check("display order starts with the front row", context.getMonstersInOrder().get(0) == orc);
+
+        orc.takeDamage(orc.getMaxHp());
+        check("back row unlocks when the front row dies", !context.isProtected(goblin)
+                && context.getTargetableMonsters().contains(goblin));
+    }
+
+    /** Goblins spawned together with orcs must always stand behind every orc. */
+    private static void testWarbandRows() {
+        boolean ok = true;
+        for (int seed = 0; seed < 40; seed++) {
+            List<Monster> monsters = GameData.randomEncounter(2, new Rng(seed));
+            boolean hasOrc = false;
+            for (Monster monster : monsters) {
+                if (monster.isOrc()) {
+                    hasOrc = true;
+                }
+            }
+            for (Monster monster : monsters) {
+                boolean goblin = monster.getId().startsWith("goblin");
+                if (hasOrc && goblin && monster.getRow() != MonsterRow.BACK) {
+                    ok = false;
+                }
+                if (hasOrc && monster.isOrc() && monster.getRow() != MonsterRow.FRONT) {
+                    ok = false;
+                }
+                if (!hasOrc && monster.getRow() != MonsterRow.FRONT) {
+                    ok = false;
+                }
+            }
+        }
+        check("stage-two warbands put every goblin behind every orc", ok);
+    }
+
+    /** The healer must prioritise the frontline, then its own life. */
+    private static void testHealingPriority() {
+        Monster priest = GameData.monster("goblin_priest");
+        Monster orc = GameData.monster("orc_ravager");
+        Monster goblin = GameData.monster("goblin_warrior");
+        orc.setRow(MonsterRow.FRONT);
+        goblin.setRow(MonsterRow.BACK);
+
+        orc.takeDamage(orc.getMaxHp() * 60 / 100);
+
+        HealingBehaviour behaviour = priest.getHealing();
+        HealingBehaviour.Decision decision = behaviour.decide(priest,
+                List.of(priest, orc, goblin));
+        check("healer treats the front-row orc first",
+                decision != null && decision.getTarget() == orc);
+
+        priest.takeDamage(priest.getMaxHp() * 80 / 100);
+        decision = behaviour.decide(priest, List.of(priest, orc, goblin));
+        check("healer saves itself when critically wounded",
+                decision != null && decision.getTarget() == priest);
+
+        while (priest.consumeMp(1)) {
+            // Spend every last point of MP.
+        }
+        check("a healer without MP cannot heal", behaviour.decide(priest,
+                List.of(priest, orc, goblin)) == null);
+    }
+
+    /** Two wounded allies make the group heal worth casting. */
+    private static void testGroupHeal() {
+        Monster priest = GameData.monster("goblin_priest");
+        Monster orc = GameData.monster("orc_ravager");
+        Monster goblin = GameData.monster("goblin_warrior");
+        orc.setRow(MonsterRow.FRONT);
+        goblin.setRow(MonsterRow.BACK);
+        orc.takeDamage(orc.getMaxHp() * 60 / 100);
+        goblin.takeDamage(goblin.getMaxHp() * 70 / 100);
+
+        HealingBehaviour.Decision decision = priest.getHealing().decide(priest,
+                List.of(priest, orc, goblin));
+        check("two wounded allies trigger the group heal", decision != null
+                && decision.getSkill().getId().equals("field_prayer")
+                && decision.getTarget() == null);
+    }
+
+    /** MonsterAi must route SUPPORT monsters through their HealingBehaviour. */
+    private static void testHealerAiWiring() {
+        Player player = new Player("Target", CharacterClass.WARRIOR);
+        Monster orc = GameData.monster("orc_ravager");
+        Monster priest = GameData.monster("goblin_priest");
+        orc.setRow(MonsterRow.FRONT);
+        priest.setRow(MonsterRow.BACK);
+        orc.takeDamage(orc.getMaxHp() * 60 / 100);
+        BattleContext context = new BattleContext(player, List.of(orc, priest), new Rng(3));
+
+        BattleAction action = new MonsterAi().decide(priest, context);
+        check("support AI casts the heal from its behaviour", action instanceof SkillAction
+                && ((SkillAction) action).getSkill().getId().equals("mend"));
+    }
+
+    /** Reckless Cleave is the one skill that debuffs its own caster. */
+    private static void testRecklessSelfStatus() {
+        Player player = new Player("Dummy", CharacterClass.WARRIOR);
+        Monster orc = GameData.monster("orc_ravager");
+        Skill cleave = null;
+        for (Skill skill : orc.getSkills()) {
+            if (skill.getId().equals("reckless_cleave")) {
+                cleave = skill;
+            }
+        }
+        check("orc knows Reckless Cleave", cleave != null);
+        if (cleave == null) {
+            return;
+        }
+        BattleContext context = new BattleContext(player, List.of(orc), new Rng(4));
+        new SkillAction(cleave, player).execute(context, orc);
+        check("reckless cleave lowers the attacker's own defense",
+                orc.hasStatus(StatusType.DEFENSE_DOWN));
+    }
+
+    /** Area skills are the counter to the protected back row. */
+    private static void testAreaSkillsIgnoreRows() {
+        Player mage = new Player("Boom", CharacterClass.MAGE);
+        mage.restoreMp(mage.getMaxMp());
+        Skill blast = null;
+        for (Skill skill : GameData.skillsForClass(CharacterClass.MAGE)) {
+            if (skill.getId().equals("arcane_blast")) {
+                blast = skill;
+            }
+        }
+        check("mage knows Arcane Blast", blast != null);
+        if (blast == null) {
+            return;
+        }
+        Monster orc = GameData.monster("orc_bulwark");
+        Monster goblin = GameData.monster("goblin_mage");
+        orc.setRow(MonsterRow.FRONT);
+        goblin.setRow(MonsterRow.BACK);
+        BattleContext context = new BattleContext(mage, List.of(orc, goblin), new Rng(9));
+
+        int before = goblin.getHp();
+        new SkillAction(blast, null).execute(context, mage);
+        check("area skills hit the protected back row", goblin.getHp() < before);
     }
 
     private static void testBattlesTerminateWithValidState() {        Rng rng = new Rng(2024);
@@ -220,7 +383,7 @@ public final class SelfTest {
 
         @Override
         public BattleAction chooseAction(Player player, BattleContext context) {
-            Monster target = context.firstLivingMonster();
+            Monster target = context.firstTargetableMonster();
             if (target == null) {
                 return new DefendAction();
             }
