@@ -260,3 +260,10 @@ same run of `CharacterDemo`:
 
 ![Character demo: level curve, status effects and skill gating](../screenshots/12-character-demo-curve.png)
 
+### Test run
+
+`CharacterTest` prints the level-1 party, the level-10 stats, a level-up, a
+status tick, the save round trip and finally the check count:
+
+![CharacterTest: 96 checks pass](../screenshots/13-character-test.png)
+
