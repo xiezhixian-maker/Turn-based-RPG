@@ -249,3 +249,14 @@ java -cp "out;out-test" CharacterDemo          # printable review of this module
 
 `CharacterDemo` is a review aid only; it is not part of the game and nothing in
 `src/` depends on it.
+
+## 7. Demo output
+
+The demo prints the four-hero party at level 1, every class's skill list, the
+level curve, status ticking and skill gating. These two captures come from the
+same run of `CharacterDemo`:
+
+![Character demo: party sheet and skill list](../screenshots/11-character-demo-party.png)
+
+![Character demo: level curve, status effects and skill gating](../screenshots/12-character-demo-curve.png)
+
