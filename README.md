@@ -47,6 +47,10 @@ Software Engineering final team project (2022, team of two).
 
 ![How to play](screenshots/08-how-to-play.png)
 
+| Orc warband with a protected back row | Goblin Priest healing the front row |
+| --- | --- |
+| ![Orc warband](screenshots/09-orc-warband.png) | ![Goblin Priest healing](screenshots/10-goblin-priest-heal.png) |
+
 ## Requirements
 
 - JDK 17 or newer (`javac` and `java` on the `PATH`).
