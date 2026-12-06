@@ -4,7 +4,7 @@ This document is the hand-over note for the `character` package: what it
 provides, the rules it guarantees, and the exact points where the battle,
 monster, item and UI modules are expected to plug in.
 
-Owner: **Member 1 (Character and Skill System)** per *Project Work Agreement* §3.
+Owner: **Member 1 (Character and Skill System)** per *Project Work Agreement* 搂3.
 Status: implemented and covered by `test/CharacterTest.java` (96 checks).
 
 ## 1. What the package owns
@@ -152,7 +152,7 @@ static GameCharacter create(String id);     // "MAGE" -> Mage, null when unknown
    active keeps the percentage of the existing effect and takes the longer of
    the two durations, so a weak refresh never downgrades a strong buff.
 6. **Percentage modifiers are applied in sequence, as multipliers.**
-   `DEF_UP +40%` and `DEF_DOWN -25%` give `×1.4 ×0.75 = ×1.05`, not +15 points.
+   `DEF_UP +40%` and `DEF_DOWN -25%` give `脳1.4 脳0.75 = 脳1.05`, not +15 points.
    `getAttack()`, `getDefense()` and `getSpeed()` already contain the result;
    every value is floored at 1.
 7. **`tickStatuses()` is called exactly once per round, at the end**, by the
@@ -180,17 +180,17 @@ The battle code is expected to call exactly these entry points:
 | Situation | Call |
 |---|---|
 | Read current numbers | `getAttack()`, `getDefense()`, `getSpeed()`, `getCritRate()`, `getMaxHp()` |
-| Apply damage | `takeDamage(int)` — the return value is what the log prints |
+| Apply damage | `takeDamage(int)` 鈥?the return value is what the log prints |
 | Apply healing | `heal(int)` (HP) / `restoreMp(int)` (MP) |
 | Spend MP for a skill | `if (canUseSkill(skill)) spendMp(skill.getMpCost())` |
 | Apply a status from a skill | `addStatus(skill.getInflicts(), 0, skill.getInflictTurns())` |
 | Buff from a skill | `addStatus(skill.getBuff(), skill.getBuffPercent(), skill.getBuffTurns())` |
 | End of round | `tickStatuses()` on every living hero, in party order |
-| Stun check | `isStunned()` → skip that hero's action for the round |
+| Stun check | `isStunned()` 鈫?skip that hero's action for the round |
 | Defend | `setDefending(true)` before the round, reset after it |
 | Victory / defeat | `isWiped()` and `getLivingHeroes().isEmpty()` |
 
-Damage math stays in Member 2's `DamageCalculator` (see `docs/Balance.md` §4):
+Damage math stays in Member 2's `DamageCalculator` (see `docs/Balance.md` 搂4):
 
 ```
 physical: max(1, ATTACK * power / 100 - DEFENSE * 0.50)
@@ -217,7 +217,7 @@ stay in the save module, not here.
 
 Rules Member 2 must respect:
 
-* never modify `hp`, `mp`, `level` or `exp` directly — use the methods above;
+* never modify `hp`, `mp`, `level` or `exp` directly 鈥?use the methods above;
 * call `tickStatuses()` once per round, never per action;
 * read `getAttack()`/`getDefense()` after statuses are applied, not before;
 * do not add fields or setters to `GameCharacter` without discussing it first
@@ -249,21 +249,3 @@ java -cp "out;out-test" CharacterDemo          # printable review of this module
 
 `CharacterDemo` is a review aid only; it is not part of the game and nothing in
 `src/` depends on it.
-
-## 7. Demo output
-
-The demo prints the four-hero party at level 1, every class's skill list, the
-level curve, status ticking and skill gating. These two captures come from the
-same run of `CharacterDemo`:
-
-![Character demo: party sheet and skill list](../screenshots/11-character-demo-party.png)
-
-![Character demo: level curve, status effects and skill gating](../screenshots/12-character-demo-curve.png)
-
-### Test run
-
-`CharacterTest` prints the level-1 party, the level-10 stats, a level-up, a
-status tick, the save round trip and finally the check count:
-
-![CharacterTest: 96 checks pass](../screenshots/13-character-test.png)
-
