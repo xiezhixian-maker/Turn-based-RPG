@@ -146,6 +146,8 @@ Priorities: **M** = must have, **S** = should have, **C** = could have.
 | FR-16 | The game shall be able to save to and load from `savegame.txt`, preserving character, inventory, equipment, progress and history. | M | `persistence.SaveManager` |
 | FR-17 | The game shall terminate cleanly when standard input is closed (piped input / Ctrl-D). | S | `ui.InputHandler#readLine` |
 | FR-18 | The core rules shall be verifiable without keyboard input. | S | `app.SelfTest` |
+| FR-19 | Monsters shall stand in a front or back row. While any front-row monster is alive, single-target actions shall not reach the back row; skills that hit all enemies shall hit every row. | M | `model.MonsterRow`, `battle.BattleContext#getTargetableMonsters` |
+| FR-20 | Monsters with a healing behaviour shall heal allies by a fixed priority (emergency self-heal, group heal, front-row ally, any ally) and be limited by MP. | S | `model.HealingBehaviour`, `battle.MonsterAi` |
 
 ---
 
@@ -253,8 +255,10 @@ flowchart LR
 | `StatBlock` | `maxHp, maxMp, attack, defense, speed, critRate` | Value object; `copy()`, `add(StatBlock)` |
 | `GameCharacter` (abstract) | `name, level, hp, mp, baseStats, statusEffects, defending` | Implements `Combatant`; `applyPercentage` handles buffs/debuffs |
 | `Player` (extends `GameCharacter`) | `characterClass, exp, gold, inventory, weapon/armor/accessory, cooldowns` | Overrides `getAttack/getDefense/getSpeed/getCritRate/getMaxHp/getMaxMp` to add equipment |
-| `Monster` (extends `GameCharacter`) | `id, expReward, goldReward, aiType, drops` | `Drop(itemId, chancePercent, amount)` |
-| `Skill` | `id, name, description, owner, requiredLevel, mpCost, cooldownTurns, target, powerPercent, damageType, healPercent, drainPercent, statusType/chance/turns/magnitude` | Built with a fluent API (`withDamage`, `withHeal`, `withDrain`, `withStatus`) |
+| `Monster` (extends `GameCharacter`) | `id, expReward, goldReward, aiType, drops, row, healing` | `Drop(itemId, chancePercent, amount)`; `row` defaults to FRONT |
+| `MonsterRow` (enum) | `FRONT, BACK` | A back-row monster is protected while any front-row monster lives |
+| `HealingBehaviour` | `healSkill, groupHealSkill, allyThresholdPercent, selfThresholdPercent` | Returns a heal decision (skill + target) or null; attached to a monster, not a subclass |
+| `Skill` | `id, name, description, owner, requiredLevel, mpCost, cooldownTurns, target, powerPercent, damageType, healPercent, drainPercent, statusType/chance/turns/magnitude, selfStatusType/turns/magnitude` | Built with a fluent API (`withDamage`, `withHeal`, `withDrain`, `withStatus`, `withSelfStatus`) |
 | `Item` | `id, name, description, type, price, healHp, healMp, curesPoison, atkBonus, defBonus, spdBonus, critBonus, maxHpBonus, maxMpBonus` | Consumable vs equipment in one type |
 | `Inventory` | list of items, `CAPACITY = 20` | `add`, `remove`, `findById` |
 | `StatusEffect` | `type, magnitude, remainingTurns` | `tick()` shortens and reports expiry; re-application refreshes duration |
@@ -287,19 +291,50 @@ flowchart LR
 | Skeleton | 4 | 95 | 20 | 16 | 11 | 8 | 5 % | Defensive | 75 | 24 | 2, 3 |
 | Cave Bat | 4 | 58 | 20 | 14 | 5 | 16 | 12 % | Random | 65 | 18 | 2 |
 | Orc | 5 | 125 | 15 | 21 | 12 | 7 | 6 % | Aggressive | 95 | 30 | 2 |
+| Orc Bulwark | 5 | 150 | 15 | 15 | 15 | 5 | 3 % | Defensive | 70 | 25 | 2 |
+| Orc Ravager | 5 | 100 | 15 | 20 | 9 | 8 | 8 % | Aggressive | 60 | 22 | 2 |
+| Orc Warcaster | 6 | 85 | 55 | 16 | 7 | 9 | 6 % | Support (healer) | 75 | 28 | 2 |
+| Goblin Warrior | 3 | 70 | 10 | 12 | 6 | 11 | 8 % | Aggressive | 30 | 10 | 2 |
+| Goblin Mage | 3 | 55 | 40 | 11 | 4 | 12 | 7 % | Random | 35 | 12 | 2 |
+| Goblin Priest | 4 | 65 | 45 | 9 | 5 | 10 | 5 % | Support (healer) | 40 | 14 | 2 |
 | Dark Mage | 7 | 105 | 60 | 14 | 10 | 11 | 8 % | Support | 150 | 45 | 3 |
 | Stone Golem | 7 | 210 | 10 | 23 | 22 | 5 | 3 % | Defensive | 165 | 48 | 3 |
 | Goblin Chief (boss) | 3 | 150 | 20 | 16 | 9 | 8 | 6 % | Aggressive | 120 | 50 | 1 |
 | Skeleton King (boss) | 6 | 240 | 40 | 23 | 15 | 9 | 6 % | Defensive | 260 | 90 | 2 |
 | Ancient Dragon (boss) | 10 | 420 | 100 | 33 | 21 | 12 | 10 % | Aggressive | 600 | 200 | 3 |
 
-Encounter size: 1–2 monsters in region 1, 1–3 from region 2 on. Monster names get an
-` A` / ` B` suffix when a group contains more than one monster.
+Encounter size: 1–2 monsters in region 1, 1–3 from region 2 on; a fixed warband may contain
+up to four monsters. In region 2, 55 % of the encounters are one of the fixed warbands below
+instead of a random pool:
+
+| Warband | Composition |
+| --- | --- |
+| Goblin scouts | Goblin Warrior ×2 + Goblin Mage |
+| Orc patrol | Orc Ravager + Orc Bulwark |
+| Warband scouts | Orc Ravager + Goblin Priest |
+| Raiding party | Orc Bulwark + Goblin Warrior + Goblin Mage |
+| Full warband | Orc Bulwark + Orc Ravager + Orc Warcaster + Goblin Priest |
+
+Monster names get an ` A` / ` B` suffix when a group contains more than one monster.
+
+**Rows.** Orcs always stand in the front row. When an encounter contains at least one orc,
+every goblin moves to the back row; in a goblin-only encounter goblins count as the front
+row. While any front-row monster is alive, single-target attacks and skills can only choose
+front-row monsters; `ALL_ENEMIES` skills ignore rows. The back row becomes targetable as
+soon as the front row is empty.
+
+**Healing.** Orc Warcaster and Goblin Priest own a `HealingBehaviour`. It decides, in order:
+emergency self-heal below 30 % HP, group heal when at least two allies are wounded, the most
+wounded front-row (orc) ally, any wounded ally, then topping itself up below 55 %. Every heal
+costs MP, so a healer runs dry after a few casts.
 
 Drops (chance, amount): Slime `potion` 40 %, Goblin `potion` 45 %, Wolf `potion` 30 %,
-Skeleton `antidote` 30 %, Cave Bat `hi_potion` 25 %, Orc — , Dark Mage —, Stone Golem
-`steel_armor` 15 %, Goblin Chief `iron_sword` 40 % + `potion` ×2, Skeleton King
-`flame_blade` 30 % + `hi_potion` ×2, Ancient Dragon `dragon_scale` 100 % + `hi_potion` ×2.
+Skeleton `antidote` 30 %, Cave Bat `hi_potion` 25 %, Orc — , Orc Bulwark `steel_armor` 12 %
++ `potion` ×2, Orc Ravager `iron_sword` 15 % + `potion` 50 %, Orc Warcaster `mana_ring` 8 %
++ `ether` 35 %, Goblin Warrior `potion` 50 %, Goblin Mage `ether` 30 %, Goblin Priest
+`antidote` 25 % + `potion` 40 %, Dark Mage —, Stone Golem `steel_armor` 15 %, Goblin Chief
+`iron_sword` 40 % + `potion` ×2, Skeleton King `flame_blade` 30 % + `hi_potion` ×2,
+Ancient Dragon `dragon_scale` 100 % + `hi_potion` ×2.
 
 EXP curve: `expToNextLevel(level) = 60 + (level − 1) × 55`.
 
@@ -430,6 +465,12 @@ List<Combatant> getAllCombatants();     // player first, then monsters
 List<Monster> getLivingMonsters();
 List<Combatant> getLivingCombatants();
 Monster firstLivingMonster();
+List<Monster> getMonstersInOrder();          // front row first, then back row
+List<Monster> getLivingMonstersInOrder();
+boolean hasLivingFrontRow();
+boolean isProtected(Monster monster);        // back row + front row still alive
+List<Monster> getTargetableMonsters();       // single-target filter for the UI
+Monster firstTargetableMonster();
 Rng getRng();
 int getRound();  void setRound(int round);
 boolean isFled(); void setFled(boolean fled);
@@ -473,6 +514,8 @@ the amount and the `critical` flag so the UI can print "(critical hit!)" without
 | `ActionResult` | Immutable list of log messages plus `isBattleEnding()` (set by flee). |
 | `SaveManager.save/load` | Versioned key=value file; `load` throws `IOException` for missing/corrupt data so the caller can show a message instead of crashing. |
 | `Rng` | Single seeded random source; every randomness in the game comes from it, so a seed reproduces a battle. |
+| `MonsterRow` | `FRONT` / `BACK`. A back-row monster is targetable only when the front row has no living monster. Turn order ignores rows; they only filter single-target selection. |
+| `HealingBehaviour.decide(Monster, List<Monster>)` | Returns the heal skill and target (null target for group heals), or null when no heal is needed or affordable. Priority: self below 30 %, group heal with two or more wounded, most wounded orc, most wounded ally, self below 55 %. |
 
 ---
 
@@ -523,8 +566,20 @@ classDiagram
         -int expReward
         -int goldReward
         -AiType aiType
+        -MonsterRow row
+        -HealingBehaviour healing
         +addDrop(String,int,int) void
-        +findHealingSkill() Skill
+        +isOrc() boolean
+    }
+
+    class MonsterRow {
+        <<enumeration>>
+        FRONT
+        BACK
+    }
+
+    class HealingBehaviour {
+        +decide(Monster,List~Monster~) Decision
     }
 
     class CharacterClass {
@@ -556,6 +611,7 @@ classDiagram
         +withHeal(int) Skill
         +withDrain(int) Skill
         +withStatus(StatusType,int,int,int) Skill
+        +withSelfStatus(StatusType,int,int) Skill
     }
 
     class Item {
@@ -595,6 +651,9 @@ classDiagram
     GameCharacter o-- StatBlock
     GameCharacter o-- StatusEffect
     Monster --> AiType
+    Monster --> MonsterRow
+    Monster --> HealingBehaviour
+    HealingBehaviour --> Skill
 ```
 
 ### 8.2 Battle subsystem
@@ -611,6 +670,9 @@ classDiagram
     class BattleContext {
         +getPlayer() Player
         +getLivingMonsters() List~Monster~
+        +getMonstersInOrder() List~Monster~
+        +getTargetableMonsters() List~Monster~
+        +isProtected(Monster) boolean
         +getAllCombatants() List~Combatant~
         +log(String) void
         +isOver() boolean
@@ -736,7 +798,7 @@ sequenceDiagram
             E->>C: applyPeriodicEffects(actor)
             alt actor is the player
                 E->>U: chooseAction(player, context)
-                U->>C: getMonsters / getLog
+                U->>C: getMonstersInOrder / getTargetableMonsters / getLog
                 U-->>E: BattleAction
             else actor is a monster
                 E->>E: MonsterAi.decide(monster, context)
@@ -822,6 +884,8 @@ sequenceDiagram
 | FR-11 | `Player#gainExp` | self-test level-up checks |
 | FR-15, FR-16 | `BattleRecord`, `SaveManager` | self-test save/load round trip |
 | FR-17 | `InputHandler` | piped-input runs used for screenshots |
+| FR-19 | `MonsterRow`, `BattleContext#getTargetableMonsters` | self-tests "only the front row is targetable", "area skills hit the protected back row" |
+| FR-20 | `HealingBehaviour`, `MonsterAi` | self-tests "healer treats the front-row orc first", "support AI casts the heal from its behaviour" |
 
 ---
 

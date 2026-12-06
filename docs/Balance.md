@@ -1,8 +1,8 @@
 # Balance and Design Decisions (v2 — four-hero party)
 
 Working design sheet for the rewritten game. Every number here is meant to be edited freely;
-`docs/SRS.md` will be regenerated from this sheet in phase 8. The archived single-hero
-implementation lives on branch `v1-single-hero`.
+`docs/SRS.md` will be regenerated from this sheet in phase 8. The single-hero implementation is
+the code currently on `main`; this sheet describes the planned four-hero rewrite.
 
 ## 1. Decisions taken
 
@@ -16,6 +16,8 @@ implementation lives on branch `v1-single-hero`.
 | Cooldowns | None. Skills are limited by MP cost and level requirement only. |
 | Death | Party wipe ends the run immediately; Continue reloads the last Rest Point save. |
 | Language | All UI text is ASCII English (console encoding safety). |
+| Monster rows | Orcs stand in the front row. Goblins stand behind every orc; back-row monsters cannot be chosen by single-target actions while a front-row monster lives, but all-enemy skills hit every row. |
+| Caster / healer monsters | The orc warband adds a hybrid caster and two healers. Healing uses a `HealingBehaviour` component, not a monster subclass. |
 
 ## 2. Characters
 
@@ -108,7 +110,12 @@ The whole run yields about 2 500 gold, enough for roughly 20 medium potions or 8
 | 1 | Skeleton | 75 | 13 | 8 | 6 | 25 % Defend |
 | 2 | Wolf | 85 | 17 | 7 | 15 | plain attack |
 | 2 | Poison Mushroom | 70 | 11 | 9 | 5 | 40 % poison on hit |
-| 2 | Orc | 130 | 20 | 11 | 7 | plain attack |
+| 2 | Orc Bulwark | 150 | 15 | 15 | 5 | front row; Iron Guard (DEF +40 %), Shield Slam (130 %, 30 % stun) |
+| 2 | Orc Ravager | 100 | 20 | 9 | 8 | front row; Blood Frenzy (ATK +30 %), Reckless Cleave (160 %, own DEF −20 %) |
+| 2 | Orc Warcaster | 85 | 16 | 7 | 9 | heals allies; Flame Bolt, Hex of Weakness |
+| 2 | Goblin Warrior | 70 | 12 | 6 | 11 | back row behind orcs; Cheap Shot |
+| 2 | Goblin Mage | 55 | 11 | 4 | 12 | back row; Spark, Ember Bolt (poison) |
+| 2 | Goblin Priest | 65 | 9 | 5 | 10 | back row; heals allies, Warding Chant, Field Prayer |
 | 3 | Fire Elemental | 110 | 22 | 9 | 12 | magic attack, 30 % burn |
 | 3 | Dark Knight | 160 | 25 | 16 | 9 | 150 % heavy strike |
 | 3 | Flame Golem | 220 | 24 | 20 | 5 | 25 % Defend |
@@ -120,11 +127,21 @@ The whole run yields about 2 500 gold, enough for roughly 20 medium potions or 8
 | 5 | Abyss Knight | 280 | 33 | 24 | 10 | 160 % heavy strike |
 | 5 | Shadow Beast | 250 | 32 | 12 | 18 | 40 % crit |
 
+**Rows.** Orcs always stand in the front row. Goblins drop to the back row whenever an
+encounter contains an orc; in a goblin-only encounter they count as the front row. While any
+front-row monster lives, single-target attacks and skills can only choose the front row;
+skills that hit all enemies ignore rows. This makes "kill the healer first" a real decision:
+break the front row or use an area skill.
+
+**Healing.** Orc Warcaster and Goblin Priest own a `HealingBehaviour`: emergency self-heal
+below 30 % HP, group heal when two allies are wounded, the most wounded orc, any wounded ally,
+then topping itself up below 55 %. Heals cost MP, so a healer runs dry.
+
 ## 8. Bosses
 
 | Floor | Boss | HP | ATK | DEF | SPD | Special mechanics |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Goblin Chief | 420 | 18 | 10 | 9 | Power Slash 140 %; **Summon Goblins** once at ≤70 % HP (two Goblins join) |
+| 1 | Goblin Chief | 420 | 18 | 10 | 9 | Power Slash 140 %; **Summon Goblins** once at ≤70 % HP (two Goblin Warriors join) |
 | 2 | Forest Guardian | 850 | 26 | 16 | 11 | **Area Attack** 110 % magic to all; **Poison Spore** 60 % poison to all |
 | 3 | Inferno Golem | 1 400 | 34 | 24 | 8 | **Fire Attack** 180 % magic + 60 % burn; **Magma Wave** 120 % magic to all |
 | 4 | Lich King | 1 900 | 36 | 20 | 12 | **Curse** ATK Down to all; **Soul Drain** heals 50 % of damage; **Death Grip** 30 % stun |
@@ -138,7 +155,7 @@ Boss battles never use the random encounter generator.
 | Floor | Normal battles | Combo pool (each battle picks one, no immediate repeat) |
 | --- | --- | --- |
 | 1 | 3 | Slime ×2 / Slime + Goblin / Goblin ×2 / Slime + Goblin + Skeleton |
-| 2 | 3 | Wolf ×2 / Wolf + Poison Mushroom / Poison Mushroom + Orc / Wolf + Orc + Poison Mushroom |
+| 2 | 3 | Goblin scouts (Warrior ×2 + Mage) / Orc patrol (Ravager + Bulwark) / Warband scouts (Ravager + Priest) / Raiding party (Bulwark + Warrior + Mage) / Full warband (Bulwark + Ravager + Warcaster + Priest) |
 | 3 | 4 | Fire Elemental ×2 / Fire Elemental + Dark Knight / Dark Knight + Flame Golem / Fire Elemental + Dark Knight + Flame Golem |
 | 4 | 4 | Skeleton Knight + Dark Mage / Lich + Cursed Spirit / Cursed Spirit ×2 / Skeleton Knight + Lich + Dark Mage |
 | 5 | 3 | Demon Guard ×2 / Abyss Knight + Demon Guard / Shadow Beast ×2 + Demon Guard / Abyss Knight + Shadow Beast + Demon Guard |
