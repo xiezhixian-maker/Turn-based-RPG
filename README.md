@@ -17,10 +17,10 @@ Software Engineering final team project (2022, team of two).
 - **Turn-based combat** — turn order comes from SPD, and each turn offers Attack, Skill, Item,
   Defend or Flee. Damage has a ±10 % variance, 1.75× critical hits and halved damage while
   defending; multi-hit skills roll every strike separately.
-- **Skill system** — 16 class skills plus boss skills, each with an MP cost, a level
+- **Skill system** — 17 class skills plus monster skills, each with an MP cost, a level
   requirement, a cooldown and optional side effects (multi-target damage, healing, drain,
   poison, buffs and debuffs).
-- **Monster system** — 8 regular monsters and 3 bosses with four AI profiles (aggressive,
+- **Monster system** — 14 regular monsters and 3 bosses with four AI profiles (aggressive,
   defensive, support, random), staged encounters and drop tables.
 - **Items and inventory** — consumables, weapons, armor and accessories, a 20-slot inventory,
   and an equipment menu that recomputes derived stats.

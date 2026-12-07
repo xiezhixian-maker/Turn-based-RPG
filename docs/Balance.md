@@ -38,8 +38,10 @@ crit rate plus lifesteal.
 
 ## 2. Skills
 
-Every class has four skills, unlocked at fixed levels. Power is a percentage of
-the attacker's ATK. Cooldown is counted in rounds and only applies to the player.
+Every class has four skills, unlocked at fixed levels, and the Rogue learns one
+extra (Dagger Flurry at level 5), for 17 class skills in total. Power is a
+percentage of the attacker's ATK. Cooldown is counted in rounds and only applies
+to the player.
 
 | Class | Skill | Lv | MP | CD | Effect |
 | --- | --- | --- | --- | --- | --- |
@@ -57,6 +59,7 @@ the attacker's ATK. Cooldown is counted in rounds and only applies to the player
 | Archer | Eagle Eye | 11 | 8 | 3 | own ATK +30% for 3 turns |
 | Rogue | Backstab | 1 | 8 | 1 | 170% physical |
 | Rogue | Smoke Bomb | 3 | 7 | 3 | own DEF +40% for 3 turns |
+| Rogue | Dagger Flurry | 5 | 12 | 2 | two strikes of 70% physical each |
 | Rogue | Assassinate | 7 | 20 | 3 | 260% physical |
 | Rogue | Drain Life | 10 | 14 | 2 | 120% magic, heals 60% of the damage dealt |
 
