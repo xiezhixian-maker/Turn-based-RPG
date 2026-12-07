@@ -12,7 +12,11 @@ fi
 rm -rf out
 mkdir -p out
 
-mapfile -t sources < <(find src -name '*.java' | sort)
+# bash 3.2 (the version macOS ships) has no mapfile, so collect the sources by hand.
+sources=()
+while IFS= read -r file; do
+    sources+=("$file")
+done < <(find src -name '*.java' | sort)
 echo "Compiling ${#sources[@]} source files ..."
 javac -encoding UTF-8 -d out "${sources[@]}"
 

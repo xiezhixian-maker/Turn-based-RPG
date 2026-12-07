@@ -24,8 +24,17 @@ public abstract class GameCharacter implements Combatant {
     private final List<StatusEffect> statusEffects = new ArrayList<>();
     protected final List<Skill> skills = new ArrayList<>();
 
+    /** Longest name the 64-column console layout can show without breaking its columns. */
+    public static final int MAX_NAME_LENGTH = 16;
+
     protected GameCharacter(String name, int level, StatBlock stats) {
-        this.name = name;
+        String trimmed = name == null ? "" : name.trim();
+        if (trimmed.isEmpty()) {
+            trimmed = "Hero";
+        }
+        this.name = trimmed.length() > MAX_NAME_LENGTH
+                ? trimmed.substring(0, MAX_NAME_LENGTH)
+                : trimmed;
         this.level = Math.max(1, level);
         this.baseStats = stats.copy();
         this.hp = baseStats.getMaxHp();

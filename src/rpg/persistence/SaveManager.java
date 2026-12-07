@@ -148,8 +148,8 @@ public final class SaveManager {
         player.restoreVitals(parseInt(single.get("hp"), player.getMaxHp()),
                 parseInt(single.get("mp"), player.getMaxMp()));
 
-        return new GameState(player, parseInt(single.get("stage"), 1),
-                parseInt(single.get("victories"), 0), history);
+        return new GameState(player, clamp(parseInt(single.get("stage"), 1), 1, GameData.STAGE_COUNT),
+                clamp(parseInt(single.get("victories"), 0), 0, GameData.VICTORIES_PER_STAGE), history);
     }
 
     private static void equip(Player player, String itemId) {
@@ -163,6 +163,11 @@ public final class SaveManager {
 
     private static String idOf(Item item) {
         return item == null ? "" : item.getId();
+    }
+
+    /** Keeps a hand-edited save inside the range the game can represent. */
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     private static int parseInt(String value, int fallback) {

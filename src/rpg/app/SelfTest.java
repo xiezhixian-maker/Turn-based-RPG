@@ -3,6 +3,7 @@ package rpg.app;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import rpg.battle.ActionResult;
 import rpg.battle.ActionType;
@@ -505,6 +506,31 @@ public final class SelfTest {
             check("save/load keeps stage progress",
                     state.getStage() == 2 && state.getVictoriesInStage() == 3);
             check("save/load keeps battle history", state.getHistory().size() == 1);
+
+            // A hand-edited file must not produce an impossible game state.
+            Path edited = Files.createTempFile("rpg-save-edited", ".txt");
+            List<String> lines = new ArrayList<>();
+            lines.add("version=1");
+            lines.add("name=Editor");
+            lines.add("class=WARRIOR");
+            lines.add("level=42");
+            lines.add("exp=7");
+            lines.add("hp=-3");
+            lines.add("mp=999999");
+            lines.add("gold=-500");
+            lines.add("stage=99");
+            lines.add("victories=99");
+            Files.write(edited, lines);
+            SaveManager.GameState clamped = SaveManager.load(edited);
+            Player hand = clamped.getPlayer();
+            check("hand-edited save is clamped to the real map",
+                    clamped.getStage() == GameData.STAGE_COUNT
+                            && clamped.getVictoriesInStage() == GameData.VICTORIES_PER_STAGE);
+            check("hand-edited save keeps vitals inside their bounds",
+                    hand.getHp() >= 1 && hand.getHp() <= hand.getMaxHp()
+                            && hand.getMp() >= 0 && hand.getMp() <= hand.getMaxMp()
+                            && hand.getGold() >= 0);
+            Files.deleteIfExists(edited);
 
             Files.deleteIfExists(temp);
         } catch (IOException ex) {

@@ -128,8 +128,8 @@ Priorities: **M** = must have, **S** = should have, **C** = could have.
 
 | ID | Requirement | Priority | Implemented in |
 | --- | --- | --- | --- |
-| FR-01 | The game shall let the player start a new game or load a save file from a main menu. | M | `app.Game#startMenu` |
-| FR-02 | The game shall let the player choose one of four classes (Warrior, Mage, Archer, Rogue) and enter a name. | M | `app.Game#createPlayer`, `model.CharacterClass` |
+| FR-01 | The game shall let the player start a new game or load a save file from a main menu. | M | `app.Game#start` |
+| FR-02 | The game shall let the player choose one of four classes (Warrior, Mage, Archer, Rogue) and enter a name. | M | `app.Game#newGame`, `model.CharacterClass` |
 | FR-03 | Each class shall have distinct base stats and per-level growth. | M | `model.CharacterClass#statsAtLevel` |
 | FR-04 | The player shall have HP, MP, ATK, DEF, SPD, CRIT, level, EXP and gold, and be able to inspect them at any time in the camp. | M | `model.Player`, `ui.ConsoleView#detailedStatus` |
 | FR-05 | Battles shall be turn-based; the order inside a round shall be decided by SPD. | M | `battle.TurnScheduler` |
@@ -148,7 +148,7 @@ Priorities: **M** = must have, **S** = should have, **C** = could have.
 | FR-18 | The core rules shall be verifiable without keyboard input. | S | `app.SelfTest` |
 | FR-19 | Monsters shall stand in a front or back row. While any front-row monster is alive, single-target actions shall not reach the back row; skills that hit all enemies shall hit every row. | M | `model.MonsterRow`, `battle.BattleContext#getTargetableMonsters` |
 | FR-20 | Monsters with a healing behaviour shall heal allies by a fixed priority (emergency self-heal, group heal, front-row ally, any ally) and be limited by MP. | S | `model.HealingBehaviour`, `battle.MonsterAi` |
-| FR-21 | A skill may strike its target several times in one cast; every hit rolls damage and criticals independently. | S | `model.Skill#hits`, `battle.SkillAction` |
+| FR-21 | A skill may strike its target several times in one cast; every hit rolls damage and criticals independently. | S | `model.Skill#getHits`, `battle.SkillAction` |
 | FR-22 | A battle that reaches the round limit shall end in a stalemate, with no rewards and no defeat penalty. | S | `battle.BattleEngine#MAX_ROUNDS`, `app.Game` |
 
 ---
@@ -236,7 +236,7 @@ flowchart LR
 | Main flow | 1. The player chooses *Save game*.<br/>2. `SaveManager.save` writes the key=value file.<br/>3. The game confirms the path. |
 | Alternative flow | 1a. The file cannot be written → an error message is printed and the game continues. |
 
-#### UC-16 Load game
+#### UC-01 Load game
 
 | Item | Description |
 | --- | --- |
@@ -520,12 +520,13 @@ the amount and the `critical` flag so the UI can print "(critical hit!)" without
 | --- | --- |
 | `TurnScheduler.order(List<Combatant>)` | Returns a new list sorted by SPD descending; ties keep the given order (the player list is built player-first, so ties favour the player). |
 | `ActionResult` | Immutable list of log messages plus `isBattleEnding()` (set by flee). |
-| `SaveManager.save/load` | Versioned key=value file; `load` throws `IOException` for missing/corrupt data so the caller can show a message instead of crashing. |
+| `SaveManager.save/load` | Versioned key=value file; `load` throws `IOException` for missing/corrupt data so the caller can show a message instead of crashing. A hand-edited file is clamped: the stage stays inside the map, victories inside one region, and HP/MP/gold inside their legal ranges. |
 | `Rng` | Single seeded random source; every randomness in the game comes from it, so a seed reproduces a battle. |
+| `GameCharacter` name | Trimmed, empty becomes `Hero`, and capped at `MAX_NAME_LENGTH` (16) so a long name cannot break the 64-column status table. |
 | `MonsterRow` | `FRONT` / `BACK`. A back-row monster is targetable only when the front row has no living monster. Turn order ignores rows; they only filter single-target selection. |
 | `HealingBehaviour.decide(Monster, List<Monster>)` | Returns the heal skill and target (null target for group heals), or null when no heal is needed or affordable. Priority: self below 30 %, group heal with two or more wounded, most wounded orc, most wounded ally, self below 55 %. |
 | `EncounterGenerator.next(int stage, int victories)` | Weighted template pick; skips the previous template while alternatives exist; templates below their victory threshold stay locked; assigns rows through `GameData.applyRows`. |
-| `Skill#hits` | Number of strikes per cast (default 1). Each hit calls `DamageCalculator` separately, so variance and criticals roll per hit; drain uses the summed damage. |
+| `Skill#getHits` | Number of strikes per cast (default 1). Each hit calls `DamageCalculator` separately, so variance and criticals roll per hit; drain uses the summed damage. |
 | `BattleEngine.MAX_ROUNDS` / `BattleOutcome.STALEMATE` | A battle stops after 200 rounds and returns `STALEMATE`; the game records it like a withdrawal, with no rewards and no defeat penalty. |
 
 ---
@@ -905,7 +906,7 @@ sequenceDiagram
 | FR-17 | `InputHandler` | piped-input runs used for screenshots |
 | FR-19 | `MonsterRow`, `BattleContext#getTargetableMonsters` | self-tests "only the front row is targetable", "area skills hit the protected back row" |
 | FR-20 | `HealingBehaviour`, `MonsterAi` | self-tests "healer treats the front-row orc first", "support AI casts the heal from its behaviour" |
-| FR-21 | `Skill#hits`, `SkillAction` | self-test "multi-hit skills strike three times" |
+| FR-21 | `Skill#getHits`, `SkillAction` | self-test "multi-hit skills strike three times" |
 | FR-22 | `BattleEngine#MAX_ROUNDS` | self-test "battles end in a stalemate at the round limit" |
 
 ---
