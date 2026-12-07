@@ -329,7 +329,8 @@ public final class GameData {
                         .addDrop("potion", 30, 1);
             case "bat":
                 return new Monster("bat", "Cave Bat" + suffix, 4,
-                        new StatBlock(58, 20, 14, 5, 16, 12), 65, 18, AiType.RANDOM);
+                        new StatBlock(58, 20, 14, 5, 16, 12), 65, 18, AiType.RANDOM)
+                        .addDrop("swift_boots", 10, 1);
             case "skeleton":
                 return new Monster("skeleton", "Skeleton" + suffix, 4,
                         new StatBlock(95, 20, 16, 11, 8, 5), 75, 24, AiType.DEFENSIVE)

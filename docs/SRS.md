@@ -3,7 +3,7 @@
 **Project:** Turn-based RPG (Java console application)
 **Course:** Software Engineering — Final Team Project
 **Team:** XIE ZHIXIAN (2022245113, `xiezhixian-maker`), HUANG RUI (2022245059, `gwhuangrui-cmd`)
-**Document version:** 1.0 — 2025-11-23
+**Document version:** 1.1 — 2026-12-08
 **Status:** Implemented (source code in `src/`, build script in `build.ps1` / `build.sh`)
 
 ---

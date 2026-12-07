@@ -129,7 +129,7 @@ same `StatBlock` as the player.
 | Slime | 1 | 45 | 10 | 9 | 4 | 5 | 3% | 25 | 10 | aggressive | potion 40% |
 | Goblin | 2 | 62 | 15 | 13 | 6 | 7 | 5% | 38 | 14 | aggressive | potion 45% |
 | Wolf | 2 | 55 | 10 | 15 | 5 | 12 | 10% | 38 | 12 | random | potion 30% |
-| Cave Bat | 4 | 58 | 20 | 14 | 5 | 16 | 12% | 65 | 18 | random | — |
+| Cave Bat | 4 | 58 | 20 | 14 | 5 | 16 | 12% | 65 | 18 | random | swift boots 10% |
 | Skeleton | 4 | 95 | 20 | 16 | 11 | 8 | 5% | 75 | 24 | defensive | antidote 30% |
 | Orc | 5 | 125 | 15 | 21 | 12 | 7 | 6% | 95 | 30 | aggressive | hi-potion 25% |
 | Dark Mage | 7 | 105 | 60 | 14 | 10 | 11 | 8% | 150 | 45 | support | — |
@@ -242,7 +242,7 @@ The fourth fight of a region is the boss and never comes from the generator.
 | Flame Blade | weapon | ATK +12, CRIT +5 | Skeleton King |
 | Steel Armor | armor | DEF +5 | Stone Golem, Orc Bulwark |
 | Dragon Scale Mail | armor | DEF +9, max HP +30 | Ancient Dragon |
-| Swift Boots | accessory | SPD +3 | — |
+| Swift Boots | accessory | SPD +3 | Cave Bat |
 | Mana Ring | accessory | max MP +25 | Orc Warcaster |
 
 One weapon, one armour and one accessory can be equipped at a time; equipping

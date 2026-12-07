@@ -4,7 +4,7 @@ A turn-based role-playing game that runs entirely in the terminal, written in pl
 third-party dependencies. Pick a class, fight your way through three regions, level up, collect
 loot and beat the boss waiting at the end of each region.
 
-Software Engineering final team project (2022, team of two).
+Software Engineering final team project (2026, team of two).
 
 ![Title menu](screenshots/01-title-menu.png)
 
