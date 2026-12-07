@@ -116,6 +116,9 @@ Monsters belong to two families. Orcs form the front line; goblins follow them a
 Goblins only appear alongside orcs in the second region, where hand-built warbands
 replace part of the random encounters.
 
+Encounters are drawn from weighted groups. The same group never appears twice in a row,
+and the larger groups unlock after a few victories in the region.
+
 ### Rows and protection
 
 Every monster stands in the front row or the back row. Orcs always stand in the front.

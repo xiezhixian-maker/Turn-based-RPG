@@ -114,7 +114,7 @@ self-test, and by the screenshots in `screenshots/`.
 | --- | --- | --- |
 | `rpg.model` | Domain entities: characters, stats, skills, items, monsters, status effects, battle records | XIE ZHIXIAN (character/class/skill side) |
 | `rpg.battle` | Turn scheduling, damage calculation, monster AI, action commands, battle loop | HUANG RUI (battle/monster side) |
-| `rpg.data` | Static game data: classes, skills, items, monsters, encounters, bosses | Both (shared tables) |
+| `rpg.data` | Static game data: classes, skills, items, monsters, encounter templates, bosses | Both (shared tables) |
 | `rpg.ui` | Console rendering and input parsing | HUANG RUI |
 | `rpg.persistence` | Save/load of a session | XIE ZHIXIAN |
 | `rpg.app` | Entry point, menus, campaign loop, self-test | Both (integration) |
@@ -303,17 +303,20 @@ flowchart LR
 | Skeleton King (boss) | 6 | 240 | 40 | 23 | 15 | 9 | 6 % | Defensive | 260 | 90 | 2 |
 | Ancient Dragon (boss) | 10 | 420 | 100 | 33 | 21 | 12 | 10 % | Aggressive | 600 | 200 | 3 |
 
-Encounter size: 1–2 monsters in region 1, 1–3 from region 2 on; a fixed warband may contain
-up to four monsters. In region 2, 55 % of the encounters are one of the fixed warbands below
-instead of a random pool:
+Encounter size: 1–2 monsters in region 1, 1–4 from region 2 on. Encounters are drawn from
+weighted templates by `EncounterGenerator`:
 
-| Warband | Composition |
+- a template describes a whole group, so synergy groups such as orc + goblin stay intact;
+- each template has a weight; heavier templates are more common;
+- a template never appears twice in a row;
+- a template can require a minimum number of victories in the region, which unlocks the
+  harder groups as the player progresses.
+
+| Region | Templates (`×N` = N copies; win count = minimum victories) |
 | --- | --- |
-| Goblin scouts | Goblin Warrior ×2 + Goblin Mage |
-| Orc patrol | Orc Ravager + Orc Bulwark |
-| Warband scouts | Orc Ravager + Goblin Priest |
-| Raiding party | Orc Bulwark + Goblin Warrior + Goblin Mage |
-| Full warband | Orc Bulwark + Orc Ravager + Orc Warcaster + Goblin Priest |
+| 1 | Slime ×2; Slime ×3 (1 win); Goblin; Goblin ×2; Wolf ×2; Slime + Wolf; Goblin + Slime |
+| 2 | Skeleton ×2; Cave Bat ×2; Cave Bat ×3 (1 win); Orc; Orc Ravager + Orc Bulwark; Skeleton + Cave Bat; Goblin Warrior ×2 + Goblin Mage; Orc Ravager + Goblin Priest; Orc Bulwark + Goblin Warrior + Goblin Mage (1 win); Orc Bulwark + Orc Ravager + Orc Warcaster + Goblin Priest (2 wins) |
+| 3 | Stone Golem; Stone Golem ×2 (1 win); Dark Mage; Dark Mage + Skeleton; Skeleton ×2; Skeleton ×3 (1 win); Stone Golem + Skeleton; Stone Golem + Dark Mage (2 wins) |
 
 Monster names get an ` A` / ` B` suffix when a group contains more than one monster.
 
@@ -516,6 +519,7 @@ the amount and the `critical` flag so the UI can print "(critical hit!)" without
 | `Rng` | Single seeded random source; every randomness in the game comes from it, so a seed reproduces a battle. |
 | `MonsterRow` | `FRONT` / `BACK`. A back-row monster is targetable only when the front row has no living monster. Turn order ignores rows; they only filter single-target selection. |
 | `HealingBehaviour.decide(Monster, List<Monster>)` | Returns the heal skill and target (null target for group heals), or null when no heal is needed or affordable. Priority: self below 30 %, group heal with two or more wounded, most wounded orc, most wounded ally, self below 55 %. |
+| `EncounterGenerator.next(int stage, int victories)` | Weighted template pick; skips the previous template while alternatives exist; templates below their victory threshold stay locked; assigns rows through `GameData.applyRows`. |
 
 ---
 

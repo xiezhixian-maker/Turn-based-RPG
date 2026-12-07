@@ -160,6 +160,9 @@ Boss battles never use the random encounter generator.
 | 4 | 4 | Skeleton Knight + Dark Mage / Lich + Cursed Spirit / Cursed Spirit ×2 / Skeleton Knight + Lich + Dark Mage |
 | 5 | 3 | Demon Guard ×2 / Abyss Knight + Demon Guard / Shadow Beast ×2 + Demon Guard / Abyss Knight + Shadow Beast + Demon Guard |
 
+Each combo is a weighted template: heavier groups appear more often, the same group never
+repeats immediately, and larger groups unlock after the first or second victory of a floor.
+
 Total: 17 normal battles and 5 boss battles (22), matching the specification.
 
 ## 10. Items and shops

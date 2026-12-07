@@ -16,6 +16,7 @@ import rpg.battle.ItemAction;
 import rpg.battle.MonsterAi;
 import rpg.battle.PlayerActionProvider;
 import rpg.battle.SkillAction;
+import rpg.data.EncounterGenerator;
 import rpg.data.GameData;
 import rpg.model.CharacterClass;
 import rpg.model.HealingBehaviour;
@@ -49,6 +50,7 @@ public final class SelfTest {
         testActionCommandContract();
         testRowProtection();
         testWarbandRows();
+        testEncounterGenerator();
         testHealingPriority();
         testGroupHeal();
         testHealerAiWiring();
@@ -184,6 +186,63 @@ public final class SelfTest {
             }
         }
         check("stage-two warbands put every goblin behind every orc", ok);
+    }
+
+    /** The weighted encounter generator: stage filtering, anti-repeat and ramp. */
+    private static void testEncounterGenerator() {
+        EncounterGenerator stageOne = new EncounterGenerator(new Rng(123));
+        boolean onlyForestMonsters = true;
+        for (int i = 0; i < 60; i++) {
+            for (Monster monster : stageOne.next(1, i % 4)) {
+                String id = monster.getId();
+                if (!id.equals("slime") && !id.equals("goblin") && !id.equals("wolf")) {
+                    onlyForestMonsters = false;
+                }
+            }
+        }
+        check("stage one only draws forest monsters", onlyForestMonsters);
+
+        EncounterGenerator repeat = new EncounterGenerator(new Rng(7));
+        String previous = "";
+        boolean noRepeat = true;
+        for (int i = 0; i < 40; i++) {
+            List<Monster> group = repeat.next(2, 3);
+            StringBuilder key = new StringBuilder();
+            for (Monster monster : group) {
+                key.append(monster.getId()).append('|');
+            }
+            if (key.toString().equals(previous)) {
+                noRepeat = false;
+            }
+            previous = key.toString();
+        }
+        check("the same encounter never repeats twice in a row", noRepeat);
+
+        EncounterGenerator early = new EncounterGenerator(new Rng(99));
+        boolean earlyWarband = false;
+        for (int i = 0; i < 200; i++) {
+            if (isFullWarband(early.next(2, 0))) {
+                earlyWarband = true;
+            }
+        }
+        check("the full warband is locked before the first victory", !earlyWarband);
+
+        EncounterGenerator late = new EncounterGenerator(new Rng(99));
+        boolean lateWarband = false;
+        for (int i = 0; i < 300; i++) {
+            if (isFullWarband(late.next(2, 3))) {
+                lateWarband = true;
+            }
+        }
+        check("the full warband appears later in the region", lateWarband);
+    }
+
+    private static boolean isFullWarband(List<Monster> group) {
+        return group.size() == 4
+                && group.get(0).getId().equals("orc_bulwark")
+                && group.get(1).getId().equals("orc_ravager")
+                && group.get(2).getId().equals("orc_warcaster")
+                && group.get(3).getId().equals("goblin_priest");
     }
 
     /** The healer must prioritise the frontline, then its own life. */

@@ -254,70 +254,18 @@ public final class GameData {
     // --------------------------------------------------------------- monsters
 
     /**
-     * Fixed stage-two warbands. These are the encounters where orcs and goblins
-     * fight together, so they are also what exercises the row rule.
+     * Convenience for tests and one-off encounters. The game itself keeps an
+     * {@link EncounterGenerator} instance so it can remember the previous group.
      */
-    private static final String[][] STAGE_TWO_WARBANDS = {
-            {"goblin_warrior", "goblin_warrior", "goblin_mage"},
-            {"orc_ravager", "orc_bulwark"},
-            {"orc_ravager", "goblin_priest"},
-            {"orc_bulwark", "goblin_warrior", "goblin_mage"},
-            {"orc_bulwark", "orc_ravager", "orc_warcaster", "goblin_priest"}
-    };
-
-    /** 1-2 monsters in the early stages, up to 3 later on. */
     public static List<Monster> randomEncounter(int stage, Rng rng) {
-        // Stage two sometimes sends a hand-built warband instead of a random pool.
-        if (stage == 2 && rng.chance(55)) {
-            return warband(rng);
-        }
-        String[] pool = poolFor(stage);
-        int count = 1 + rng.nextInt(stage >= 2 ? 3 : 2);
-        List<Monster> monsters = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            String id = pool[rng.nextInt(pool.length)];
-            monsters.add(create(id, count > 1 ? " " + (char) ('A' + i) : ""));
-        }
-        applyRows(monsters);
-        return monsters;
-    }
-
-    /** Builds one of the fixed stage-two warbands. */
-    private static List<Monster> warband(Rng rng) {
-        String[] ids = STAGE_TWO_WARBANDS[rng.nextInt(STAGE_TWO_WARBANDS.length)];
-        List<Monster> monsters = new ArrayList<>();
-        for (int i = 0; i < ids.length; i++) {
-            monsters.add(create(ids[i], suffixFor(ids, i)));
-        }
-        applyRows(monsters);
-        return monsters;
-    }
-
-    /** Appends A, B, C... to duplicated ids so the log can tell them apart. */
-    private static String suffixFor(String[] ids, int index) {
-        int total = 0;
-        for (String id : ids) {
-            if (id.equals(ids[index])) {
-                total++;
-            }
-        }
-        if (total <= 1) {
-            return "";
-        }
-        int seen = 0;
-        for (int i = 0; i <= index; i++) {
-            if (ids[i].equals(ids[index])) {
-                seen++;
-            }
-        }
-        return " " + (char) ('A' + seen - 1);
+        return new EncounterGenerator(rng).next(stage, 0);
     }
 
     /**
      * Puts orcs in the front row. Goblins drop to the back row whenever an orc is
      * present; in a goblin-only encounter they count as the front row.
      */
-    private static void applyRows(List<Monster> monsters) {
+    public static void applyRows(List<Monster> monsters) {
         boolean hasOrc = false;
         for (Monster monster : monsters) {
             if (monster.isOrc()) {
@@ -347,21 +295,14 @@ public final class GameData {
         }
     }
 
-    /** Creates one monster by id; used by warbands and self-tests. */
+    /** Creates one monster by id; used by encounters and self-tests. */
     public static Monster monster(String id) {
         return create(id, "");
     }
 
-    private static String[] poolFor(int stage) {
-        switch (stage) {
-            case 1:
-                return new String[]{"slime", "goblin", "wolf"};
-            case 2:
-                return new String[]{"skeleton", "orc", "bat"};
-            case 3:
-            default:
-                return new String[]{"golem", "dark_mage", "skeleton"};
-        }
+    /** Creates one monster with a name suffix such as " A". */
+    public static Monster monster(String id, String suffix) {
+        return create(id, suffix);
     }
 
     private static Monster create(String id, String suffix) {

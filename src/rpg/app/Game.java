@@ -8,6 +8,7 @@ import java.util.List;
 import rpg.battle.BattleContext;
 import rpg.battle.BattleEngine;
 import rpg.battle.BattleOutcome;
+import rpg.data.EncounterGenerator;
 import rpg.data.GameData;
 import rpg.model.BattleRecord;
 import rpg.model.Item;
@@ -33,6 +34,7 @@ public class Game {
     private final ConsoleView view;
     private final InputHandler input;
     private final Rng rng = new Rng();
+    private final EncounterGenerator encounters = new EncounterGenerator(rng);
     private final List<BattleRecord> history = new ArrayList<>();
 
     private Player player;
@@ -99,6 +101,7 @@ public class Game {
         stage = 1;
         victoriesInStage = 0;
         history.clear();
+        encounters.reset();
         view.blank();
         view.line("Welcome, " + player.getName() + " the "
                 + player.getCharacterClass().getDisplayName() + "!");
@@ -181,7 +184,7 @@ public class Game {
         boolean boss = victoriesInStage >= GameData.VICTORIES_PER_STAGE;
         List<Monster> monsters = boss
                 ? List.of(GameData.boss(stage))
-                : GameData.randomEncounter(stage, rng);
+                : encounters.next(stage, victoriesInStage);
 
         view.blank();
         view.heading(boss ? "Boss encounter" : "Encounter");
@@ -383,5 +386,6 @@ public class Game {
         stage = 1;
         victoriesInStage = 0;
         history.clear();
+        encounters.reset();
     }
 }
