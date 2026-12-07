@@ -51,6 +51,10 @@ Software Engineering final team project (2022, team of two).
 | --- | --- |
 | ![Orc warband](screenshots/09-orc-warband.png) | ![Goblin Priest healing](screenshots/10-goblin-priest-heal.png) |
 
+| Rogue's two-hit Dagger Flurry | Goblin Priest's group heal |
+| --- | --- |
+| ![Dagger Flurry](screenshots/11-dagger-flurry.png) | ![Field Prayer](screenshots/12-field-prayer.png) |
+
 ## Requirements
 
 - JDK 17 or newer (`javac` and `java` on the `PATH`).
