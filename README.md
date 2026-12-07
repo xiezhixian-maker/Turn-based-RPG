@@ -103,7 +103,8 @@ so break the front row — or use a skill that hits all enemies — before going
 Some skills strike several times, and each strike rolls its own damage and critical.
 
 Every region ends with a boss after four victories. Defeat costs half of your gold, but your
-character survives and is healed — the run only ends when you clear the third boss.
+character survives and is healed — the run only ends when you clear the third boss. A battle
+that somehow runs 200 rounds ends in a stalemate: you withdraw to camp with no rewards.
 
 ## Monsters
 
@@ -157,6 +158,8 @@ Turn-based-RPG/
 ├── build.ps1                 Windows build script
 ├── build.sh                  macOS / Linux build script
 ├── docs/
+│   ├── Balance.md            Balance sheet: classes, skills, monsters, formulas
+│   ├── Project_Work_Agreement.md   How the two members split the work
 │   ├── Proposal.md           Project proposal (scope, team, schedule)
 │   └── SRS.md                Software requirements specification
 ├── screenshots/              Captured gameplay screenshots
@@ -202,3 +205,6 @@ Shared work: interfaces, integration, testing, documentation and the final prese
 - [Project proposal](docs/Proposal.md) — topic, feature list, division of work and schedule.
 - [Software requirements specification](docs/SRS.md) — requirements, use cases, architecture,
   data specification, core interfaces, UML diagrams, test plan and traceability matrix.
+- [Balance sheet](docs/Balance.md) — class stats, the skill table, monster families, damage
+  and status formulas, encounter pools and the save format.
+- [Work agreement](docs/Project_Work_Agreement.md) — module ownership and the integration contract.
