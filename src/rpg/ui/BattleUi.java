@@ -140,7 +140,8 @@ public class BattleUi implements PlayerActionProvider {
             view.line(skill.getName() + " is still on cooldown.");
             return null;
         }
-        if (skill.getTarget() == SkillTarget.SELF || skill.getTarget() == SkillTarget.ALL_ENEMIES) {
+        if (skill.getTarget() == SkillTarget.SELF || skill.getTarget() == SkillTarget.ALL_ENEMIES
+                || skill.getTarget() == SkillTarget.ALL_ALLIES) {
             return new SkillAction(skill, null);
         }
         Monster target = chooseTarget(context);

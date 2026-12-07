@@ -61,6 +61,7 @@ Resulting level 10 stats:
 - Physical: `max(1, ATK × power/100 − DEF × 0.50)`
 - Magic: `max(1, ATK × power/100 − DEF × 0.25)`
 - Every hit has ±10 % variance; a critical hit multiplies by 1.75; a defending target takes half.
+- Multi-hit skills roll damage and criticals once per hit, so 2 × 70 % is steadier than one 140 % hit.
 - Turn order: SPD descending, party wins ties, stable within equal SPD.
 - One round = all four heroes act (declared up front, resolved in SPD order) and all monsters act.
 
@@ -113,7 +114,7 @@ The whole run yields about 2 500 gold, enough for roughly 20 medium potions or 8
 | 2 | Orc Bulwark | 150 | 15 | 15 | 5 | front row; Iron Guard (DEF +40 %), Shield Slam (130 %, 30 % stun) |
 | 2 | Orc Ravager | 100 | 20 | 9 | 8 | front row; Blood Frenzy (ATK +30 %), Reckless Cleave (160 %, own DEF −20 %) |
 | 2 | Orc Warcaster | 85 | 16 | 7 | 9 | heals allies; Flame Bolt, Hex of Weakness |
-| 2 | Goblin Warrior | 70 | 12 | 6 | 11 | back row behind orcs; Cheap Shot |
+| 2 | Goblin Warrior | 70 | 12 | 6 | 11 | back row behind orcs; Cheap Shot, Flurry (2 hits) |
 | 2 | Goblin Mage | 55 | 11 | 4 | 12 | back row; Spark, Ember Bolt (poison) |
 | 2 | Goblin Priest | 65 | 9 | 5 | 10 | back row; heals allies, Warding Chant, Field Prayer |
 | 3 | Fire Elemental | 110 | 22 | 9 | 12 | magic attack, 30 % burn |

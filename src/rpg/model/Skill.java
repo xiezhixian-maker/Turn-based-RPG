@@ -26,6 +26,7 @@ public class Skill {
     private DamageType damageType = DamageType.PHYSICAL;
     private int healPercent;
     private int drainPercent;
+    private int hits = 1;
     private StatusType statusType;
     private int statusChance;
     private int statusDuration;
@@ -51,6 +52,16 @@ public class Skill {
     public Skill withDamage(int percent, DamageType type) {
         this.powerPercent = percent;
         this.damageType = type;
+        return this;
+    }
+
+    /**
+     * Makes this skill strike its target several times. Every hit rolls damage
+     * and criticals separately, so a 2 x 70% skill is more reliable than one
+     * 140% hit but can also crit twice.
+     */
+    public Skill withHits(int hits) {
+        this.hits = Math.max(1, hits);
         return this;
     }
 
@@ -133,6 +144,10 @@ public class Skill {
 
     public int getDrainPercent() {
         return drainPercent;
+    }
+
+    public int getHits() {
+        return hits;
     }
 
     public StatusType getStatusType() {

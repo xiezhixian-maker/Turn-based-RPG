@@ -16,7 +16,7 @@ Software Engineering final team project (2022, team of two).
   bonuses folded into the effective stats.
 - **Turn-based combat** — turn order comes from SPD, and each turn offers Attack, Skill, Item,
   Defend or Flee. Damage has a ±10 % variance, 1.75× critical hits and halved damage while
-  defending.
+  defending; multi-hit skills roll every strike separately.
 - **Skill system** — 16 class skills plus boss skills, each with an MP cost, a level
   requirement, a cooldown and optional side effects (multi-target damage, healing, drain,
   poison, buffs and debuffs).
@@ -89,13 +89,14 @@ Battle commands:
 | Key | Command | Notes |
 | --- | --- | --- |
 | 1 | Attack | A normal physical strike. |
-| 2 | Skill | Costs MP, may hit all enemies, heal, drain or inflict a status. |
+| 2 | Skill | Costs MP; may strike one or several times, hit all enemies, heal, drain or inflict a status. |
 | 3 | Item | Use a potion, ether or antidote from the inventory. |
 | 4 | Defend | Halves incoming damage until your next turn. |
 | 5 | Flee | 60 % base chance, improved by your SPD, capped at 90 %. |
 
 Orcs and goblins use battle rows: orcs stand in front and protect the goblins behind them,
 so break the front row — or use a skill that hits all enemies — before going after a healer.
+Some skills strike several times, and each strike rolls its own damage and critical.
 
 Every region ends with a boss after four victories. Defeat costs half of your gold, but your
 character survives and is healed — the run only ends when you clear the third boss.

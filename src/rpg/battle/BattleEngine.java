@@ -17,6 +17,9 @@ import rpg.model.StatusType;
  */
 public class BattleEngine {
 
+    /** Safety limit: a battle never runs forever, even with a broken AI or data. */
+    public static final int MAX_ROUNDS = 200;
+
     private final BattleContext context;
     private final PlayerActionProvider playerActions;
     private final MonsterAi monsterAi;
@@ -76,6 +79,11 @@ public class BattleEngine {
             }
 
             endOfRound();
+
+            if (context.getRound() >= MAX_ROUNDS) {
+                context.log("The battle reaches its round limit; both sides withdraw.");
+                return BattleOutcome.STALEMATE;
+            }
         }
     }
 

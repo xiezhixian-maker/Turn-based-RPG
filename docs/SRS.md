@@ -148,6 +148,8 @@ Priorities: **M** = must have, **S** = should have, **C** = could have.
 | FR-18 | The core rules shall be verifiable without keyboard input. | S | `app.SelfTest` |
 | FR-19 | Monsters shall stand in a front or back row. While any front-row monster is alive, single-target actions shall not reach the back row; skills that hit all enemies shall hit every row. | M | `model.MonsterRow`, `battle.BattleContext#getTargetableMonsters` |
 | FR-20 | Monsters with a healing behaviour shall heal allies by a fixed priority (emergency self-heal, group heal, front-row ally, any ally) and be limited by MP. | S | `model.HealingBehaviour`, `battle.MonsterAi` |
+| FR-21 | A skill may strike its target several times in one cast; every hit rolls damage and criticals independently. | S | `model.Skill#hits`, `battle.SkillAction` |
+| FR-22 | A battle that reaches the round limit shall end in a stalemate, with no rewards and no defeat penalty. | S | `battle.BattleEngine#MAX_ROUNDS`, `app.Game` |
 
 ---
 
@@ -258,7 +260,7 @@ flowchart LR
 | `Monster` (extends `GameCharacter`) | `id, expReward, goldReward, aiType, drops, row, healing` | `Drop(itemId, chancePercent, amount)`; `row` defaults to FRONT |
 | `MonsterRow` (enum) | `FRONT, BACK` | A back-row monster is protected while any front-row monster lives |
 | `HealingBehaviour` | `healSkill, groupHealSkill, allyThresholdPercent, selfThresholdPercent` | Returns a heal decision (skill + target) or null; attached to a monster, not a subclass |
-| `Skill` | `id, name, description, owner, requiredLevel, mpCost, cooldownTurns, target, powerPercent, damageType, healPercent, drainPercent, statusType/chance/turns/magnitude, selfStatusType/turns/magnitude` | Built with a fluent API (`withDamage`, `withHeal`, `withDrain`, `withStatus`, `withSelfStatus`) |
+| `Skill` | `id, name, description, owner, requiredLevel, mpCost, cooldownTurns, target, powerPercent, damageType, hits, healPercent, drainPercent, statusType/chance/turns/magnitude, selfStatusType/turns/magnitude` | Built with a fluent API (`withDamage`, `withHits`, `withHeal`, `withDrain`, `withStatus`, `withSelfStatus`) |
 | `Item` | `id, name, description, type, price, healHp, healMp, curesPoison, atkBonus, defBonus, spdBonus, critBonus, maxHpBonus, maxMpBonus` | Consumable vs equipment in one type |
 | `Inventory` | list of items, `CAPACITY = 20` | `add`, `remove`, `findById` |
 | `StatusEffect` | `type, magnitude, remainingTurns` | `tick()` shortens and reports expiry; re-application refreshes duration |
@@ -474,6 +476,9 @@ boolean hasLivingFrontRow();
 boolean isProtected(Monster monster);        // back row + front row still alive
 List<Monster> getTargetableMonsters();       // single-target filter for the UI
 Monster firstTargetableMonster();
+List<Combatant> opponentsOf(Combatant actor); // the other side, for area skills
+List<Combatant> alliesOf(Combatant actor);    // the actor's own side, for group heals
+Combatant firstOpponentOf(Combatant actor);
 Rng getRng();
 int getRound();  void setRound(int round);
 boolean isFled(); void setFled(boolean fled);
@@ -520,6 +525,8 @@ the amount and the `critical` flag so the UI can print "(critical hit!)" without
 | `MonsterRow` | `FRONT` / `BACK`. A back-row monster is targetable only when the front row has no living monster. Turn order ignores rows; they only filter single-target selection. |
 | `HealingBehaviour.decide(Monster, List<Monster>)` | Returns the heal skill and target (null target for group heals), or null when no heal is needed or affordable. Priority: self below 30 %, group heal with two or more wounded, most wounded orc, most wounded ally, self below 55 %. |
 | `EncounterGenerator.next(int stage, int victories)` | Weighted template pick; skips the previous template while alternatives exist; templates below their victory threshold stay locked; assigns rows through `GameData.applyRows`. |
+| `Skill#hits` | Number of strikes per cast (default 1). Each hit calls `DamageCalculator` separately, so variance and criticals roll per hit; drain uses the summed damage. |
+| `BattleEngine.MAX_ROUNDS` / `BattleOutcome.STALEMATE` | A battle stops after 200 rounds and returns `STALEMATE`; the game records it like a withdrawal, with no rewards and no defeat penalty. |
 
 ---
 
@@ -610,8 +617,10 @@ classDiagram
         +String id
         +int mpCost
         +int cooldownTurns
+        +int hits
         +SkillTarget target
         +withDamage(int,DamageType) Skill
+        +withHits(int) Skill
         +withHeal(int) Skill
         +withDrain(int) Skill
         +withStatus(StatusType,int,int,int) Skill
@@ -665,6 +674,7 @@ classDiagram
 ```mermaid
 classDiagram
     class BattleEngine {
+        +int MAX_ROUNDS = 200
         -BattleContext context
         -PlayerActionProvider playerActions
         -MonsterAi monsterAi
@@ -817,6 +827,11 @@ sequenceDiagram
     E-->>G: BattleOutcome
 ```
 
+`SkillAction` resolves targets relative to the caster: `ALL_ENEMIES` hits the opposing side
+and `ALL_ALLIES` the caster's own side, so a monster's area skill cannot hit its allies.
+When `hits > 1`, the damage roll (variance and critical) is repeated once per hit and the
+log reports the number of strikes.
+
 ### 9.2 Victory and level-up
 
 ```mermaid
@@ -890,6 +905,8 @@ sequenceDiagram
 | FR-17 | `InputHandler` | piped-input runs used for screenshots |
 | FR-19 | `MonsterRow`, `BattleContext#getTargetableMonsters` | self-tests "only the front row is targetable", "area skills hit the protected back row" |
 | FR-20 | `HealingBehaviour`, `MonsterAi` | self-tests "healer treats the front-row orc first", "support AI casts the heal from its behaviour" |
+| FR-21 | `Skill#hits`, `SkillAction` | self-test "multi-hit skills strike three times" |
+| FR-22 | `BattleEngine#MAX_ROUNDS` | self-test "battles end in a stalemate at the round limit" |
 
 ---
 

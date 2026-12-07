@@ -9,6 +9,9 @@ public enum SkillTarget {
     /** Every living enemy in the battle. */
     ALL_ENEMIES("all enemies"),
 
+    /** Every living ally of the caster. */
+    ALL_ALLIES("all allies"),
+
     /** The caster only. */
     SELF("self");
 

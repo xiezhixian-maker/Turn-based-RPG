@@ -10,5 +10,8 @@ public enum BattleOutcome {
     DEFEAT,
 
     /** The player escaped from the battle. */
-    FLED
+    FLED,
+
+    /** The round limit was reached before either side won. */
+    STALEMATE
 }

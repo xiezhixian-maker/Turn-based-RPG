@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import rpg.battle.ActionResult;
 import rpg.battle.ActionType;
 import rpg.battle.AttackAction;
 import rpg.battle.BattleAction;
@@ -19,12 +20,14 @@ import rpg.battle.SkillAction;
 import rpg.data.EncounterGenerator;
 import rpg.data.GameData;
 import rpg.model.CharacterClass;
+import rpg.model.DamageType;
 import rpg.model.HealingBehaviour;
 import rpg.model.Item;
 import rpg.model.Monster;
 import rpg.model.MonsterRow;
 import rpg.model.Player;
 import rpg.model.Skill;
+import rpg.model.SkillTarget;
 import rpg.model.StatusEffect;
 import rpg.model.StatusType;
 import rpg.persistence.SaveManager;
@@ -48,6 +51,10 @@ public final class SelfTest {
         testLevelUp();
         testStatusTicking();
         testActionCommandContract();
+        testSkillTargetingIsActorRelative();
+        testMultiHitSkill();
+        testSkillCooldownGuard();
+        testRoundLimitEndsInStalemate();
         testRowProtection();
         testWarbandRows();
         testEncounterGenerator();
@@ -138,6 +145,90 @@ public final class SelfTest {
         check("defend command reports DEFEND", new DefendAction().getType() == ActionType.DEFEND);
         check("flee command reports FLEE", new FleeAction().getType() == ActionType.FLEE);
         check("every command has a readable label", !new AttackAction(monster).getLabel().isEmpty());
+    }
+
+    /**
+     * "All enemies" must mean the other side: a monster's area skill may not hit
+     * its own allies, and a group heal may not heal the player.
+     */
+    private static void testSkillTargetingIsActorRelative() {
+        Player player = new Player("Aim", CharacterClass.WARRIOR);
+        Monster caster = GameData.monster("goblin_mage");
+        Monster bystander = GameData.monster("goblin_warrior");
+        BattleContext context = new BattleContext(player, List.of(caster, bystander), new Rng(2));
+
+        Skill nova = new Skill("test_nova", "Nova", "test", null, 1, 0, 0, SkillTarget.ALL_ENEMIES)
+                .withDamage(100, DamageType.MAGIC);
+        int playerBefore = player.getHp();
+        int bystanderBefore = bystander.getHp();
+        new SkillAction(nova, null).execute(context, caster);
+        check("a monster area skill hits the player, not its allies",
+                player.getHp() < playerBefore && bystander.getHp() == bystanderBefore);
+
+        Monster healer = GameData.monster("goblin_priest");
+        Monster ally = GameData.monster("orc_ravager");
+        ally.takeDamage(ally.getMaxHp() * 50 / 100);
+        int allyBefore = ally.getHp();
+        int playerHp = player.getHp();
+        BattleContext healContext = new BattleContext(player, List.of(healer, ally), new Rng(3));
+        Skill prayer = new Skill("test_prayer", "Prayer", "test", null, 1, 0, 0, SkillTarget.ALL_ALLIES)
+                .withHeal(20);
+        new SkillAction(prayer, null).execute(healContext, healer);
+        check("a group heal restores allies only",
+                ally.getHp() > allyBefore && player.getHp() == playerHp);
+    }
+
+    /** Multi-hit skills roll each hit and report the number of strikes. */
+    private static void testMultiHitSkill() {
+        Player player = new Player("Combo", CharacterClass.WARRIOR);
+        Monster target = GameData.monster("orc_bulwark");
+        BattleContext context = new BattleContext(player, List.of(target), new Rng(4));
+        Skill triple = new Skill("test_triple", "Triple", "test", null, 1, 0, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(60, DamageType.PHYSICAL)
+                .withHits(3);
+
+        int before = target.getHp();
+        ActionResult result = new SkillAction(triple, target).execute(context, player);
+        boolean reported = false;
+        for (String message : result.getMessages()) {
+            if (message.contains("3 times")) {
+                reported = true;
+            }
+        }
+        check("multi-hit skills strike three times", reported && target.getHp() < before);
+    }
+
+    /** The domain, not only the UI, rejects a skill that is still cooling down. */
+    private static void testSkillCooldownGuard() {
+        Player player = new Player("Caster", CharacterClass.WARRIOR);
+        Monster target = GameData.monster("orc_ravager");
+        BattleContext context = new BattleContext(player, List.of(target), new Rng(6));
+        Skill slash = GameData.skillsForClass(CharacterClass.WARRIOR).get(0);
+
+        new SkillAction(slash, target).execute(context, player);
+        int mpAfterFirstCast = player.getMp();
+        ActionResult second = new SkillAction(slash, target).execute(context, player);
+        check("a skill on cooldown is rejected without spending MP",
+                player.getMp() == mpAfterFirstCast && second.getMessages().get(0).contains("cooldown"));
+    }
+
+    /** A battle that cannot end stops at the round limit instead of hanging. */
+    private static void testRoundLimitEndsInStalemate() {
+        Player player = new Player("Tank", CharacterClass.WARRIOR, 10, 0, 0);
+        Monster dummy = GameData.monster("golem");
+        BattleContext context = new BattleContext(player, List.of(dummy), new Rng(5));
+        MonsterAi passive = new MonsterAi() {
+            @Override
+            public BattleAction decide(Monster self, BattleContext battleContext) {
+                return new DefendAction();
+            }
+        };
+
+        BattleOutcome outcome = new BattleEngine(context,
+                (who, battleContext) -> new DefendAction(), passive).run();
+        check("battles end in a stalemate at the round limit",
+                outcome == BattleOutcome.STALEMATE
+                        && context.getRound() == BattleEngine.MAX_ROUNDS);
     }
 
     /**

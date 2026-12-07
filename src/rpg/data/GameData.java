@@ -131,6 +131,10 @@ public final class GameData {
                 CharacterClass.ROGUE, 10, 14, 2, SkillTarget.SINGLE_ENEMY)
                 .withDamage(120, DamageType.MAGIC)
                 .withDrain(60));
+        add(new Skill("dagger_flurry", "Dagger Flurry", "Two quick strikes of 70% physical damage each.",
+                CharacterClass.ROGUE, 5, 12, 2, SkillTarget.SINGLE_ENEMY)
+                .withDamage(70, DamageType.PHYSICAL)
+                .withHits(2));
 
         // Monster-only skills
         add(new Skill("heavy_blow", "Heavy Blow", "A crushing 150% physical attack.",
@@ -177,6 +181,10 @@ public final class GameData {
                 null, 1, 7, 0, SkillTarget.SINGLE_ENEMY)
                 .withDamage(90, DamageType.PHYSICAL)
                 .withStatus(StatusType.STUN, 25, 1, 0));
+        add(new Skill("flurry", "Flurry", "Two frantic strikes of 50% physical damage each.",
+                null, 1, 8, 0, SkillTarget.SINGLE_ENEMY)
+                .withDamage(50, DamageType.PHYSICAL)
+                .withHits(2));
         add(new Skill("spark", "Spark", "120% magic damage.",
                 null, 1, 6, 0, SkillTarget.SINGLE_ENEMY)
                 .withDamage(120, DamageType.MAGIC));
@@ -191,7 +199,7 @@ public final class GameData {
                 null, 1, 8, 0, SkillTarget.SINGLE_ENEMY)
                 .withStatus(StatusType.DEFENSE_UP, 100, 3, 25));
         add(new Skill("field_prayer", "Field Prayer", "Restores 15% of max HP to every ally.",
-                null, 1, 16, 0, SkillTarget.ALL_ENEMIES)
+                null, 1, 16, 0, SkillTarget.ALL_ALLIES)
                 .withHeal(15));
     }
 
@@ -381,7 +389,7 @@ public final class GameData {
             case "goblin_warrior":
                 return withSkills(new Monster("goblin_warrior", "Goblin Warrior" + suffix, 3,
                         new StatBlock(70, 10, 12, 6, 11, 8), 30, 10, AiType.AGGRESSIVE),
-                        "rusty_stab", "cheap_shot")
+                        "rusty_stab", "cheap_shot", "flurry")
                         .addDrop("potion", 50, 1);
             case "goblin_mage":
                 return withSkills(new Monster("goblin_mage", "Goblin Mage" + suffix, 3,

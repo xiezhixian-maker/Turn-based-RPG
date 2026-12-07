@@ -146,6 +146,44 @@ public class BattleContext {
         return targetable.isEmpty() ? null : targetable.get(0);
     }
 
+    /**
+     * Living enemies of the actor: the monsters for the player, the player for a
+     * monster. Used by area skills so "all enemies" always means the other side.
+     */
+    public List<Combatant> opponentsOf(Combatant actor) {
+        List<Combatant> opponents = new ArrayList<>();
+        if (actor == player) {
+            opponents.addAll(getLivingMonsters());
+        } else if (player.isAlive()) {
+            opponents.add(player);
+        }
+        return opponents;
+    }
+
+    /** Living allies of the actor, including the actor itself. */
+    public List<Combatant> alliesOf(Combatant actor) {
+        List<Combatant> allies = new ArrayList<>();
+        if (actor == player) {
+            if (player.isAlive()) {
+                allies.add(player);
+            }
+        } else {
+            allies.addAll(getLivingMonsters());
+        }
+        return allies;
+    }
+
+    /**
+     * First enemy for a single-target action. The player still goes through the
+     * row filter; a monster always faces the player.
+     */
+    public Combatant firstOpponentOf(Combatant actor) {
+        if (actor == player) {
+            return firstTargetableMonster();
+        }
+        return player.isAlive() ? player : null;
+    }
+
     public List<Combatant> getLivingCombatants() {
         List<Combatant> living = new ArrayList<>();
         for (Combatant combatant : getAllCombatants()) {

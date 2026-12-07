@@ -206,6 +206,11 @@ public class Game {
             case DEFEAT:
                 handleDefeat(monsters, context);
                 return false;
+            case STALEMATE:
+                view.blank();
+                view.line("The battle drags on. You withdraw back to camp.");
+                record("STALEMATE", monsters, context, 0, 0);
+                return false;
             default:
                 view.blank();
                 view.line("You escaped back to camp.");

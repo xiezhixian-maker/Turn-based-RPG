@@ -208,6 +208,7 @@ public class ConsoleView {
         line("In battle you can attack, cast a skill, use an item, defend");
         line("(halves incoming damage this round) or try to flee.");
         line("Higher SPD acts first; a critical hit deals 1.75x damage.");
+        line("Multi-hit skills roll each strike separately; each can crit.");
         line("Poison deals 5% of max HP per turn, stun skips a turn.");
         line("");
         line("Orcs stand in the front row. Goblins behind them are protected while");
